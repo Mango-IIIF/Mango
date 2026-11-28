@@ -2,7 +2,11 @@
   import { getViewerContext } from '../context';
   import { t } from '../../core/i18n';
   import { sanitizeHtml } from '../util/sanitiseHtml';
-  import type { ResolvedAnnotation } from '../../iiif/annotationResolver';
+  import {
+    expandPreferredLanguages,
+    selectDisplayBodies,
+  } from '../../features/annotations/canonical';
+  import type { AnnotationBody, ResolvedAnnotation } from '../../iiif/annotationResolver';
   import PanelCloseButton from './PanelCloseButton.svelte';
 
   interface Props {
@@ -13,9 +17,25 @@
   let { redesigned = false, onclose = undefined }: Props = $props();
 
   const viewer = getViewerContext();
-  const { overlayAnnotations } = viewer.derived;
+  const { overlayAnnotations, uiLocale, metadataLocale } = viewer.derived;
   const { activeAnnotationId, keepAnnotationsVisible } = viewer.state;
   const controller = viewer.controller;
+
+  const preferredLanguages = $derived(
+    expandPreferredLanguages([$uiLocale, $metadataLocale, 'en']),
+  );
+
+  const headingFor = (annotation: ResolvedAnnotation): string =>
+    annotation.label || annotation.text || $t('viewer.panels.annotations.fallback');
+
+  const headingLanguageFor = (annotation: ResolvedAnnotation): string | undefined =>
+    annotation.label ? annotation.labelLanguage : annotation.textLanguage;
+
+  const linkLabelFor = (body: AnnotationBody, heading: string): string => {
+    const label = body.label?.trim();
+    if (label && label !== heading.trim()) return label;
+    return body.href ?? '';
+  };
 
   /*
    * Selecting zooms to the annotation's region, or opens it in the editor.
@@ -34,6 +54,9 @@
 </script>
 
 {#snippet cardContent(annotation: ResolvedAnnotation)}
+  {@const heading = headingFor(annotation)}
+  {@const headingLang = headingLanguageFor(annotation)}
+  {@const displayBodies = selectDisplayBodies(annotation.bodies, preferredLanguages, heading)}
   {#if annotation.motivation?.includes('tagging') || annotation.time}
     <div class="annotation-list__header">
       {#if annotation.motivation?.includes('tagging')}
@@ -46,12 +69,12 @@
       {/if}
     </div>
   {/if}
-  <div class="annotation-list__label">
-    {annotation.text || $t('viewer.panels.annotations.fallback')}
+  <div class="annotation-list__label" lang={headingLang}>
+    {heading}
   </div>
-  {#if annotation.bodies?.length}
+  {#if displayBodies.length}
     <div class="annotation-list__bodies">
-      {#each annotation.bodies as body}
+      {#each displayBodies as body}
         {#if body.type === 'image' && body.src}
           <figure
             class="annotation-body annotation-body--image {body.styleClass ?? ''}"
@@ -59,16 +82,14 @@
           >
             <img
               src={body.src}
-              alt={
-                annotation.text ||
-                $t('viewer.panels.annotations.fallback')
-              }
+              alt={heading}
               loading="lazy"
             />
           </figure>
         {:else if body.type === 'html' && body.value}
           <div
             class="annotation-body annotation-body--html {body.styleClass ?? ''}"
+            lang={body.language}
             style={body.style}
           >
             {@html sanitizeHtml(body.value)}
@@ -76,6 +97,7 @@
         {:else if body.value}
           <div
             class="annotation-body annotation-body--text {body.styleClass ?? ''}"
+            lang={body.language}
             style={body.style}
           >
             {body.value}
@@ -147,10 +169,18 @@
             <!-- In the card but outside the button: a link nested in a button
                  is invalid and clicking it would also select the annotation. -->
             {#if annotation.bodies?.some((body) => body.href)}
+              {@const heading = headingFor(annotation)}
               <ul class="annotation-list__links">
                 {#each annotation.bodies.filter((body) => body.href) as body}
+                  {@const linkLabel = linkLabelFor(body, heading)}
                   <li>
-                    <a href={body.href} target="_blank" rel="noopener noreferrer">{body.href}</a>
+                    <a
+                      href={body.href}
+                      lang={linkLabel !== body.href ? body.labelLanguage : undefined}
+                      title={linkLabel !== body.href ? body.href : undefined}
+                      target="_blank"
+                      rel="noopener noreferrer">{linkLabel}</a
+                    >
                   </li>
                 {/each}
               </ul>

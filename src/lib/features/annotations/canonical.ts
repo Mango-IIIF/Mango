@@ -39,6 +39,7 @@ import {
   type AnnotationProjection,
   type CanonicalAnnotation,
   type CanonicalAnnotationPage,
+  type CanonicalLabel,
   type CanonicalResource,
   type CanonicalStylesheet,
   type Diagnostic,
@@ -68,6 +69,85 @@ export type ProjectionPolicy = {
 };
 
 const DEFAULT_LANGUAGES = ['en'];
+
+/** Expands BCP 47 locales (e.g. `cy-GB` -> `['cy-GB', 'cy', 'en']`) while preserving order. */
+export const expandPreferredLanguages = (
+  preferredLanguages?: readonly string[],
+): string[] => {
+  const input = preferredLanguages?.length ? preferredLanguages : DEFAULT_LANGUAGES;
+  const expanded: string[] = [];
+  const add = (tag: string) => {
+    const trimmed = tag.trim();
+    if (trimmed && !expanded.includes(trimmed)) expanded.push(trimmed);
+  };
+  for (const raw of input) {
+    add(raw);
+    const base = raw.split('-')[0];
+    if (base) add(base);
+  }
+  return expanded.length ? expanded : [...DEFAULT_LANGUAGES];
+};
+
+/**
+ * Picks the best localized text from a canonical label (string or language map),
+ * returning both the string and the BCP 47 tag it came from.
+ */
+const selectLocalizedLabel = (
+  label: CanonicalLabel | undefined,
+  preferredLanguages: readonly string[],
+): { value: string; language?: string } | undefined => {
+  if (!label) return undefined;
+  if (label.form === 'string') {
+    return label.value.trim() ? { value: label.value } : undefined;
+  }
+
+  const entries = Object.entries(label.value).filter(([, values]) => values.length > 0);
+  if (entries.length === 0) return undefined;
+
+  for (const wanted of preferredLanguages) {
+    const lower = wanted.toLowerCase();
+    const exact = entries.find(([lang]) => lang.toLowerCase() === lower);
+    if (exact) {
+      return {
+        value: exact[1].join(' '),
+        language: exact[0] === 'none' ? undefined : exact[0],
+      };
+    }
+    const base = lower.split('-')[0];
+    const prefix = entries.find(([lang]) => lang.toLowerCase().split('-')[0] === base);
+    if (prefix) {
+      return {
+        value: prefix[1].join(' '),
+        language: prefix[0] === 'none' ? undefined : prefix[0],
+      };
+    }
+  }
+
+  const none = entries.find(([lang]) => lang === 'none');
+  if (none) return { value: none[1].join(' ') };
+
+  const [firstLang, firstValues] = entries[0];
+  return {
+    value: firstValues.join(' '),
+    language: firstLang === 'none' ? undefined : firstLang,
+  };
+};
+
+const pickBestLanguageItem = <T extends { language?: string }>(
+  items: readonly T[],
+  preferredLanguages: readonly string[],
+): T | undefined => {
+  if (items.length === 0) return undefined;
+  for (const wanted of preferredLanguages) {
+    const lower = wanted.toLowerCase();
+    const exact = items.find((item) => item.language?.toLowerCase() === lower);
+    if (exact) return exact;
+    const base = lower.split('-')[0];
+    const prefix = items.find((item) => item.language?.toLowerCase().split('-')[0] === base);
+    if (prefix) return prefix;
+  }
+  return items.find((item) => !item.language) ?? items[0];
+};
 
 /**
  * Purposes whose bodies are display text rather than tags or metadata.
@@ -190,6 +270,13 @@ const linkFor = (
   return candidate && /^https?:\/\//i.test(candidate) ? candidate : undefined;
 };
 
+const labelFor = (
+  resource: CanonicalResource | undefined,
+  preferredLanguages: readonly string[],
+): { value: string; language?: string } | undefined =>
+  selectLocalizedLabel(resource?.label, preferredLanguages) ??
+  selectLocalizedLabel(resource?.source?.label, preferredLanguages);
+
 /**
  * Classifies a body for the list and the Canvas-content check.
  *
@@ -201,15 +288,21 @@ const linkFor = (
 const bodyFromProjection = (
   body: AnnotationProjection['bodies'][number],
   resource: CanonicalResource | undefined,
+  preferredLanguages: readonly string[],
+  choiceGroup?: string,
 ): AnnotationBody => {
   const isImage =
     Boolean(resource?.type.includes('Image')) || Boolean(body.format?.startsWith('image/'));
   const href = linkFor(body, resource);
+  const localizedLabel = labelFor(resource, preferredLanguages);
   return {
     path: body.path,
     type: isImage ? 'image' : body.isHtml ? 'html' : body.isExternal ? 'unknown' : 'text',
     ...(isImage ? { src: body.id } : { value: body.text }),
+    ...(localizedLabel ? { label: localizedLabel.value } : {}),
+    ...(localizedLabel?.language ? { labelLanguage: localizedLabel.language } : {}),
     ...(!isImage && href ? { href } : {}),
+    ...(choiceGroup ? { choiceGroup } : {}),
     format: body.format,
     language: body.language,
     textDirection: body.textDirection,
@@ -218,15 +311,96 @@ const bodyFromProjection = (
 };
 
 /** Every body in the document, flattened, so a projection path can be resolved. */
-const bodyByPath = (annotation: CanonicalAnnotation): Map<string, CanonicalResource> => {
-  const index = new Map<string, CanonicalResource>();
-  const visit = (resource: CanonicalResource) => {
-    index.set(resource.path, resource);
-    if (resource.source) visit(resource.source);
-    for (const item of resource.items) visit(item);
+const bodyByPath = (
+  annotation: CanonicalAnnotation,
+): {
+  resources: Map<string, CanonicalResource>;
+  choiceGroupByPath: Map<string, string>;
+} => {
+  const resources = new Map<string, CanonicalResource>();
+  const choiceGroupByPath = new Map<string, string>();
+  const visit = (resource: CanonicalResource, choiceGroup?: string) => {
+    resources.set(resource.path, resource);
+    const activeGroup = choiceGroup ?? (resource.kind === 'Choice' ? resource.path : undefined);
+    if (choiceGroup) choiceGroupByPath.set(resource.path, choiceGroup);
+    if (resource.source) visit(resource.source, activeGroup);
+    for (const item of resource.items) visit(item, activeGroup);
   };
   for (const body of annotation.bodies) visit(body);
-  return index;
+  return { resources, choiceGroupByPath };
+};
+
+/**
+ * Collapses `Choice` alternatives and parallel multi-language text bodies to the
+ * viewer's preferred language for display, omitting text already shown in the
+ * card heading.
+ */
+export const selectDisplayBodies = (
+  bodies: readonly AnnotationBody[] | undefined,
+  preferredLanguages?: readonly string[],
+  heading?: string,
+): AnnotationBody[] => {
+  if (!bodies?.length) return [];
+  const langs = expandPreferredLanguages(preferredLanguages);
+
+  // 1. Resolve each Choice group to its single best language alternative.
+  const choiceResolved: AnnotationBody[] = [];
+  const handledGroups = new Set<string>();
+  for (const body of bodies) {
+    if (!body.choiceGroup) {
+      choiceResolved.push(body);
+      continue;
+    }
+    if (handledGroups.has(body.choiceGroup)) continue;
+    handledGroups.add(body.choiceGroup);
+    const alternatives = bodies.filter((entry) => entry.choiceGroup === body.choiceGroup);
+    const chosen = pickBestLanguageItem(alternatives, langs);
+    if (chosen) choiceResolved.push(chosen);
+  }
+
+  // 2. If top-level text/html bodies carry parallel translations (same purpose,
+  //    multiple distinct languages), pick the preferred language instead of
+  //    stacking every translation vertically.
+  const deduped: AnnotationBody[] = [];
+  const handledLangBuckets = new Set<string>();
+  for (const body of choiceResolved) {
+    const isTranslatableText =
+      (body.type === 'text' || body.type === 'html') && Boolean(body.value?.trim()) && Boolean(body.language);
+    if (!isTranslatableText) {
+      deduped.push(body);
+      continue;
+    }
+    const bucketKey = `${body.type}::${body.purpose ?? ''}`;
+    const siblings = choiceResolved.filter(
+      (entry) =>
+        entry.type === body.type &&
+        (entry.purpose ?? '') === (body.purpose ?? '') &&
+        Boolean(entry.value?.trim()) &&
+        Boolean(entry.language),
+    );
+    const distinctLanguages = new Set(siblings.map((entry) => entry.language?.toLowerCase()));
+    if (distinctLanguages.size <= 1) {
+      deduped.push(body);
+      continue;
+    }
+    if (handledLangBuckets.has(bucketKey)) continue;
+    handledLangBuckets.add(bucketKey);
+    const chosen = pickBestLanguageItem(siblings, langs);
+    if (chosen) deduped.push(chosen);
+  }
+
+  // 3. Omit plain-text bodies whose exact value is already the card's heading.
+  const normalizedHeading = heading?.trim();
+  return deduped.filter((body) => {
+    if (body.type === 'image') return Boolean(body.src);
+    if (body.type === 'html') return Boolean(body.value);
+    if (body.type === 'text') {
+      const value = body.value?.trim();
+      if (!value) return false;
+      return !normalizedHeading || value !== normalizedHeading;
+    }
+    return false;
+  });
 };
 
 /**
@@ -244,8 +418,9 @@ export const projectToResolved = (
     policy?: ProjectionPolicy;
   } = {},
 ): ResolvedAnnotation | null => {
+  const preferredLanguages = expandPreferredLanguages(options.policy?.preferredLanguages);
   const projection = projectAnnotation(annotation, {
-    preferredLanguages: options.policy?.preferredLanguages ?? DEFAULT_LANGUAGES,
+    preferredLanguages,
     bodyPurposes: TEXT_PURPOSES,
     untypedBodiesMatch: true,
   });
@@ -287,7 +462,62 @@ export const projectToResolved = (
       : 'editable';
 
   const note = annotation.extensions[MANGO_NOTE_KEY];
-  const bodies = bodyByPath(annotation);
+  const { resources, choiceGroupByPath } = bodyByPath(annotation);
+  const projectedBodies = projection.bodies.map((body) =>
+    bodyFromProjection(
+      body,
+      resources.get(body.path),
+      preferredLanguages,
+      choiceGroupByPath.get(body.path),
+    ),
+  );
+
+  // Resolve tags respecting Choice alternatives so a bilingual tagging Choice
+  // renders in the viewer's language rather than concatenating all languages.
+  const resolvedTagBodies: AnnotationBody[] = [];
+  const handledTagGroups = new Set<string>();
+  for (const body of projectedBodies) {
+    if (body.purpose !== 'tagging' || !body.value?.trim()) continue;
+    if (body.choiceGroup) {
+      if (handledTagGroups.has(body.choiceGroup)) continue;
+      handledTagGroups.add(body.choiceGroup);
+      const groupTags = projectedBodies.filter(
+        (entry) =>
+          entry.choiceGroup === body.choiceGroup &&
+          entry.purpose === 'tagging' &&
+          Boolean(entry.value?.trim()),
+      );
+      const chosen = pickBestLanguageItem(groupTags, preferredLanguages);
+      if (chosen) resolvedTagBodies.push(chosen);
+    } else {
+      resolvedTagBodies.push(body);
+    }
+  }
+  const tags = resolvedTagBodies.map((body) => body.value!.trim());
+
+  const localizedAnnotationLabel = selectLocalizedLabel(annotation.label, preferredLanguages);
+
+  // Determine the primary display text and its language:
+  // 1. Selected textual body (`projection.text`)
+  // 2. Tagging bodies (in the preferred language)
+  // 3. Localized labels on linked/identifying SpecificResource bodies (e.g. Wikidata entities)
+  const labeledResourceBodies = projectedBodies.filter((body) => Boolean(body.label?.trim()));
+  let text: string | undefined;
+  let textLanguage: string | undefined;
+  if (projection.text) {
+    text = projection.text;
+    const textBodies = projectedBodies.filter((body) => body.value === projection.text);
+    textLanguage = pickBestLanguageItem(textBodies, preferredLanguages)?.language;
+  } else if (tags.length > 0) {
+    text = tags.join(', ');
+    textLanguage = resolvedTagBodies[0]?.language;
+  } else if (labeledResourceBodies.length > 0) {
+    const uniqueLabels = Array.from(
+      new Set(labeledResourceBodies.map((body) => body.label!.trim())),
+    );
+    text = uniqueLabels.join(', ');
+    textLanguage = labeledResourceBodies[0]?.labelLanguage;
+  }
 
   return {
     id: projection.id ?? mintDraftId(),
@@ -298,17 +528,15 @@ export const projectToResolved = (
           end: Number.isFinite(target.temporal.end) ? target.temporal.end : undefined,
         }
       : undefined,
-    /*
-     * Tags stand in for display text when there is none. A tagging annotation
-     * carries its whole content in bodies the text policy deliberately skips,
-     * so without this the list shows a blank row for an annotation that plainly
-     * says "manuscript".
-     */
-    text: projection.text || projection.tags.join(', ') || undefined,
-    label: projection.label,
+    text,
+    ...(textLanguage ? { textLanguage } : {}),
+    label: localizedAnnotationLabel?.value ?? projection.label,
+    ...(localizedAnnotationLabel?.language
+      ? { labelLanguage: localizedAnnotationLabel.language }
+      : {}),
     notes: typeof note === 'string' ? note : undefined,
-    tags: projection.tags,
-    bodies: projection.bodies.map((body) => bodyFromProjection(body, bodies.get(body.path))),
+    tags,
+    bodies: projectedBodies,
     motivation: projection.motivations.length ? projection.motivations : undefined,
     stylesheets: annotation.stylesheets
       .filter((sheet) => sheet.isReference && sheet.id)
@@ -753,14 +981,15 @@ export const applyResolvedPatch = (
     : { ...annotation, ...patch };
 };
 
-/** Plain text for search and list display, HTML bodies included. */
+/** Plain text for search and list display, HTML bodies and resource labels included. */
 export const searchTextFor = (annotation: ResolvedAnnotation): string =>
   [
     annotation.label,
     annotation.text,
-    ...(annotation.bodies ?? []).map((body) =>
+    ...(annotation.bodies ?? []).flatMap((body) => [
+      body.label,
       body.type === 'html' ? htmlToText(body.value ?? '') : (body.value ?? ''),
-    ),
+    ]),
     ...(annotation.tags ?? []),
   ]
     .filter(Boolean)

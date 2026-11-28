@@ -55,6 +55,10 @@ export type AnnotationBody = {
   path?: string;
   type: 'text' | 'html' | 'image' | 'unknown';
   value?: string;
+  /** Localized display label on a body resource (e.g. a Wikidata SpecificResource). */
+  label?: string;
+  /** BCP 47 language tag of the selected `label`, when known. */
+  labelLanguage?: string;
   format?: string;
   language?: string;
   textDirection?: string;
@@ -62,6 +66,8 @@ export type AnnotationBody = {
   src?: string;
   /** Web link to the resource a body points at, e.g. a Wikidata entity. */
   href?: string;
+  /** Canonical path of the enclosing `Choice` container when this body is one alternative. */
+  choiceGroup?: string;
   styleClass?: string;
   style?: string;
 };
@@ -83,7 +89,11 @@ export type ResolvedAnnotation = {
   point?: AnnotationPoint;
   polygon?: AnnotationPolygon;
   text?: string;
+  /** BCP 47 language tag of the selected `text`, when known. */
+  textLanguage?: string;
   label?: string;
+  /** BCP 47 language tag of the selected `label`, when known. */
+  labelLanguage?: string;
   /** Private note. Mango application data, never a body. See `profile.ts`. */
   notes?: string;
   tags?: string[];

@@ -369,7 +369,13 @@ export const createViewerDerived = (
   );
 
   const { annotations, searchHits, overlayAnnotations, highlightIds } =
-    createAnnotationDerivedStores({ manifestEntry, canvases, state });
+    createAnnotationDerivedStores({
+      manifestEntry,
+      canvases,
+      state,
+      uiLocale,
+      metadataLocale,
+    });
 
   const avChaptersAvailable = derived(
     av.manifest,

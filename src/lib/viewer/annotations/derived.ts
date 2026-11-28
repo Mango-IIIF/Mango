@@ -1,6 +1,11 @@
 import { derived, type Readable } from "svelte/store";
 import { getCanvasAnnotations } from "../../iiif/annotationResolver";
 import type { ResolvedAnnotation } from "../../iiif/annotationResolver";
+import {
+  expandPreferredLanguages,
+  projectToResolved,
+  searchTextFor,
+} from "../../features/annotations/canonical";
 import type { CanvasSummary, ManifestEntry } from "../../core/state/manifests";
 import type { ViewerStateStores } from "../state/viewerState";
 import {
@@ -184,15 +189,46 @@ const triggerIIIFSearch = async (
   }
 };
 
+const localizeAnnotation = (
+  annotation: ResolvedAnnotation,
+  preferredLanguages: readonly string[],
+  canvasId?: string,
+): ResolvedAnnotation => {
+  if (!annotation.document) return annotation;
+  const projected = projectToResolved(annotation.document, {
+    provenance: annotation.provenance,
+    canvasId,
+    policy: { preferredLanguages },
+  });
+  return projected
+    ? { ...projected, id: annotation.id, provenance: annotation.provenance }
+    : annotation;
+};
+
 export const createAnnotationDerivedStores = ({
   manifestEntry,
   canvases,
   state,
+  uiLocale,
+  metadataLocale,
 }: {
   manifestEntry: Readable<ManifestEntry | undefined>;
   canvases: Readable<CanvasSummary[]>;
   state: ViewerStateStores;
+  uiLocale?: Readable<string>;
+  metadataLocale?: Readable<string>;
 }) => {
+  const preferredLanguages =
+    uiLocale && metadataLocale
+      ? derived([uiLocale, metadataLocale], ([ui, meta]) =>
+          expandPreferredLanguages([ui, meta, "en"]),
+        )
+      : derived(state.config, (config) =>
+          expandPreferredLanguages(
+            config?.language ? [config.language, "en"] : ["en"],
+          ),
+        );
+
   const annotations = derived(
     [
       manifestEntry,
@@ -201,6 +237,7 @@ export const createAnnotationDerivedStores = ({
       state.userAnnotations,
       state.externalAnnotations,
       state.removedAnnotationIds,
+      preferredLanguages,
     ],
     ([
       entry,
@@ -209,6 +246,7 @@ export const createAnnotationDerivedStores = ({
       userAnnotations,
       externalAnnotations,
       removedAnnotationIds,
+      langs,
     ]) => {
       if (!entry?.manifesto || list.length === 0) {
         return [] as ResolvedAnnotation[];
@@ -225,7 +263,7 @@ export const createAnnotationDerivedStores = ({
         [...manifestAnnotations, ...(externalAnnotations[key] ?? [])],
         userAnnotations[key] ?? [],
         removedAnnotationIds[key] ?? [],
-      );
+      ).map((annotation) => localizeAnnotation(annotation, langs, canvas?.id));
     },
   );
 
@@ -236,8 +274,16 @@ export const createAnnotationDerivedStores = ({
       state.userAnnotations,
       state.externalAnnotations,
       state.removedAnnotationIds,
+      preferredLanguages,
     ],
-    ([entry, list, userAnnotations, externalAnnotations, removedAnnotationIds]) => {
+    ([
+      entry,
+      list,
+      userAnnotations,
+      externalAnnotations,
+      removedAnnotationIds,
+      langs,
+    ]) => {
       if (list.length === 0) return [] as IIIFSearchAnnotation[];
       return list.flatMap((canvas, index) => {
         const manifestAnnotations = entry?.manifesto
@@ -248,7 +294,10 @@ export const createAnnotationDerivedStores = ({
           [...manifestAnnotations, ...(externalAnnotations[key] ?? [])],
           userAnnotations[key] ?? [],
           removedAnnotationIds[key] ?? [],
-        ).map((annotation) => ({ ...annotation, canvasId: canvas.id }));
+        ).map((annotation) => ({
+          ...localizeAnnotation(annotation, langs, canvas.id),
+          canvasId: canvas.id,
+        }));
       });
     },
   );
@@ -271,9 +320,7 @@ export const createAnnotationDerivedStores = ({
 
       // Otherwise, fall back to annotations from every canvas in the manifest.
       return items.filter((annotation) =>
-        `${annotation.label ?? ""} ${annotation.text ?? ""}`
-          .toLowerCase()
-          .includes(normalised),
+        searchTextFor(annotation).toLowerCase().includes(normalised),
       );
     },
   );

@@ -1,10 +1,15 @@
 import { get } from 'svelte/store';
+import { mount, tick, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { manifestsStore } from '../../core/state/manifests';
 import {
   getCanvasAnnotations,
   hasExternalAnnotationRefs,
 } from '../../iiif/annotationResolver';
+import {
+  resolveAnnotationJson,
+  selectDisplayBodies,
+} from '../../features/annotations/canonical';
 import { parseManifest } from '../iiif/manifestoAdapter';
 import {
   collectAnnotationPageRefs,
@@ -13,6 +18,7 @@ import {
 import { createViewerState } from '../state/viewerState';
 import { createViewerDerived } from '../state/viewerDerived';
 import { createAnnotationController } from '../state/controllers/AnnotationController';
+import Viewer from '../../components/Viewer.svelte';
 import { createIIIFSearchClient, mapIIIFSearchResult } from './derived';
 
 const MANIFEST_ID = 'http://localhost:8089/iiif/3/item/445580/manifest';
@@ -140,7 +146,7 @@ const SAMPLE_ANNOTATION_PAGE = {
         {
           type: 'SpecificResource',
           source: 'http://www.wikidata.org/entity/Q5586875',
-          label: { en: ['Gorsedd stones'] },
+          label: { en: ['Gorsedd stones'], cy: ['Cylch yr Orsedd'] },
         },
       ],
       target: {
@@ -160,7 +166,7 @@ const SAMPLE_ANNOTATION_PAGE = {
         type: 'SpecificResource',
         purpose: 'identifying',
         source: 'http://www.wikidata.org/entity/Q319745',
-        label: { en: ['Aberystwyth Castle'] },
+        label: { en: ['Aberystwyth Castle'], cy: ['Castell Aberystwyth'] },
       },
       target: {
         id: CANVAS_1,
@@ -414,5 +420,180 @@ describe('Manifest-level annotations, setAnnotations panel availability, and Sea
       },
     });
     expect(get(derived.searchAvailable)).toBe(false);
+  });
+
+  it('projects SpecificResource Wikidata labels and annotation labels in the active language', async () => {
+    const q7367404 = {
+      id: 'http://localhost:8089/iiif/3/item/3026546/annotation/19',
+      type: 'Annotation',
+      motivation: 'identifying',
+      body: {
+        type: 'SpecificResource',
+        purpose: 'identifying',
+        source: 'http://www.wikidata.org/entity/Q7367404',
+        label: { en: ['Rosario Mazzeo'], cy: ['Rosario Mazzeo'] },
+      },
+      target: {
+        type: 'SpecificResource',
+        source: { id: CANVAS_1, type: 'Canvas' },
+        selector: { type: 'FragmentSelector', value: 'xywh=pixel:826,713,601,2102' },
+      },
+    };
+
+    const resolvedEn = resolveAnnotationJson(q7367404, {
+      canvasId: CANVAS_1,
+      policy: { preferredLanguages: ['en'] },
+    }).annotation;
+    expect(resolvedEn?.text).toBe('Rosario Mazzeo');
+    expect(resolvedEn?.textLanguage).toBe('en');
+    expect(resolvedEn?.bodies?.[0].label).toBe('Rosario Mazzeo');
+    expect(resolvedEn?.bodies?.[0].href).toBe('http://www.wikidata.org/entity/Q7367404');
+
+    // Bilingual Choice tagging + SpecificResource (3026546 annotation/18)
+    const shearwater = {
+      id: 'http://localhost:8089/iiif/3/item/3026546/annotation/18',
+      type: 'Annotation',
+      motivation: 'tagging',
+      body: [
+        {
+          type: 'Choice',
+          items: [
+            { type: 'TextualBody', language: 'en', format: 'text/plain', value: 'Manx Shearwater' },
+            { type: 'TextualBody', language: 'cy', format: 'text/plain', value: 'Aderyn drycin Manaw' },
+          ],
+        },
+        {
+          type: 'SpecificResource',
+          source: 'http://www.wikidata.org/entity/Q208405',
+          label: { en: ['Manx Shearwater'], cy: ['Aderyn drycin Manaw'] },
+        },
+      ],
+      target: {
+        type: 'SpecificResource',
+        source: { id: CANVAS_1, type: 'Canvas' },
+        selector: { type: 'FragmentSelector', value: 'xywh=pixel:526,1359,338,206' },
+      },
+    };
+
+    const tagEn = resolveAnnotationJson(shearwater, {
+      canvasId: CANVAS_1,
+      policy: { preferredLanguages: ['en'] },
+    }).annotation!;
+    expect(tagEn.text).toBe('Manx Shearwater');
+    expect(tagEn.textLanguage).toBe('en');
+    expect(selectDisplayBodies(tagEn.bodies, ['en'], tagEn.text)).toEqual([]);
+
+    const tagCy = resolveAnnotationJson(shearwater, {
+      canvasId: CANVAS_1,
+      policy: { preferredLanguages: ['cy', 'en'] },
+    }).annotation!;
+    expect(tagCy.text).toBe('Aderyn drycin Manaw');
+    expect(tagCy.textLanguage).toBe('cy');
+    expect(tagCy.bodies?.find((b) => b.href)?.label).toBe('Aderyn drycin Manaw');
+    expect(selectDisplayBodies(tagCy.bodies, ['cy', 'en'], tagCy.text)).toEqual([]);
+
+    // Reactive language switching in derived stores (445580: ruined tower + Gorsedd stones + Aberystwyth Castle)
+    const manifestJson = makeManifest({
+      annotations: [SAMPLE_ANNOTATION_PAGE],
+    });
+    manifestsStore.set({
+      [MANIFEST_ID]: {
+        id: MANIFEST_ID,
+        json: manifestJson,
+        manifesto: parseManifest(manifestJson),
+        resourceType: 'manifest',
+        canvases: [{ id: CANVAS_1, index: 0, width: 1100, height: 715 }],
+        isFetching: false,
+      },
+    });
+
+    const state = createViewerState({ manifestId: MANIFEST_ID, config: { language: 'en' } });
+    state.showAnnotations.set(true);
+    const derived = createViewerDerived(state);
+
+    let list = get(derived.annotations);
+    expect(list[0].label).toBe('The ruined tower');
+    expect(list[0].labelLanguage).toBe('en');
+    expect(list[0].text).toBe("Only parts of the castle's towers and walls still stand.");
+    expect(list[2].text).toBe('Aberystwyth Castle');
+    expect(list[2].textLanguage).toBe('en');
+
+    // Switch viewer language to Welsh (`cy`) — labels & Choice bodies update reactively
+    state.config.set({ language: 'cy' });
+    list = get(derived.annotations);
+    expect(list[0].label).toBe('Y tŵr adfeiliedig');
+    expect(list[0].labelLanguage).toBe('cy');
+    expect(list[0].text).toBe("Dim ond rhannau o dyrau a muriau'r castell sy'n sefyll heddiw.");
+    expect(list[1].bodies?.find((b) => b.href)?.label).toBe('Cylch yr Orsedd');
+    expect(list[1].bodies?.find((b) => b.href)?.labelLanguage).toBe('cy');
+    expect(list[2].text).toBe('Castell Aberystwyth');
+    expect(list[2].textLanguage).toBe('cy');
+
+    // Render AnnotationsPanel inside Viewer in Welsh and check DOM headings, bodies, lang attributes, and links
+    if (typeof window.matchMedia !== 'function') {
+      Object.defineProperty(window, 'matchMedia', {
+        configurable: true,
+        value: vi.fn().mockImplementation(() => ({
+          matches: false,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+        })),
+      });
+    }
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const viewer = mount(Viewer, {
+      target: host,
+      props: {
+        manifestId: MANIFEST_ID,
+        config: {
+          language: 'cy',
+          sidebar: { open: true, activePanel: 'annotations' },
+        },
+      },
+    });
+    await tick();
+    await vi.waitFor(() => {
+      expect(host.querySelectorAll('.annotation-list__item')).toHaveLength(3);
+    });
+    const labels = Array.from(host.querySelectorAll('.annotation-list__label')).map((el) => ({
+      text: el.textContent?.trim(),
+      lang: el.getAttribute('lang'),
+    }));
+    expect(labels).toEqual([
+      { text: 'Y tŵr adfeiliedig', lang: 'cy' },
+      { text: 'Gorsedd stones', lang: 'en' },
+      { text: 'Castell Aberystwyth', lang: 'cy' },
+    ]);
+    const bodies = Array.from(host.querySelectorAll('.annotation-body--text')).map((el) => ({
+      text: el.textContent?.trim(),
+      lang: el.getAttribute('lang'),
+    }));
+    // Only the Welsh Choice alternative is shown for annotation 1; annotation 2's heading is not duplicated.
+    expect(bodies).toEqual([
+      {
+        text: "Dim ond rhannau o dyrau a muriau'r castell sy'n sefyll heddiw.",
+        lang: 'cy',
+      },
+    ]);
+    const links = Array.from(host.querySelectorAll('.annotation-list__links a')).map((el) => ({
+      text: el.textContent?.trim(),
+      href: el.getAttribute('href'),
+      lang: el.getAttribute('lang'),
+    }));
+    expect(links).toEqual([
+      {
+        text: 'Cylch yr Orsedd',
+        href: 'http://www.wikidata.org/entity/Q5586875',
+        lang: 'cy',
+      },
+      {
+        text: 'http://www.wikidata.org/entity/Q319745',
+        href: 'http://www.wikidata.org/entity/Q319745',
+        lang: null,
+      },
+    ]);
+    unmount(viewer);
+    host.remove();
   });
 });
