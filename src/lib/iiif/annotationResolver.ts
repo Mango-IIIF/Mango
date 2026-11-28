@@ -165,6 +165,7 @@ const resolveAnnotation = (
   canvasId: string | undefined,
   fallback: { value: number },
   provenance: AnnotationProvenance,
+  manifestId?: string,
 ): ResolvedAnnotation | null => {
   if (!annotation || typeof annotation !== 'object') return null;
 
@@ -175,7 +176,8 @@ const resolveAnnotation = (
 
   // An annotation whose only target is another Canvas is not on this one. The
   // projection already prefers a target matching `canvasId`, so reaching here
-  // with a different source means none of its targets matched.
+  // with a different source means none of its targets matched. Annotations
+  // targeting the Manifest itself (without canvas geometry) are kept.
   if (canvasId) {
     const targetSource = resolved.document?.targets.find(
       (target) => target.path === resolved.targetPath,
@@ -185,7 +187,10 @@ const resolveAnnotation = (
     const hasGeometry = Boolean(
       resolved.rect || resolved.point || resolved.polygon || resolved.time,
     );
-    if (bare && bare !== canvasId && (hasGeometry || sourceId !== canvasId)) return null;
+    const targetsManifest = Boolean(manifestId && bare === manifestId && !hasGeometry);
+    if (bare && bare !== canvasId && !targetsManifest && (hasGeometry || sourceId !== canvasId)) {
+      return null;
+    }
   }
 
   return {
@@ -230,13 +235,41 @@ const pickCanvas = (
   return canvases[0];
 };
 
+const collectInlineManifestAnnotationPages = (
+  manifestoObject: unknown,
+  manifestJson?: unknown,
+): unknown[] => {
+  const pages: unknown[] = [];
+  const manifestObj = manifestoObject as {
+    getAnnotations?: () => unknown[];
+    getProperty?: (prop: string) => unknown;
+  } | null;
+  if (typeof manifestObj?.getAnnotations === 'function') {
+    const found = manifestObj.getAnnotations();
+    if (Array.isArray(found)) pages.push(...found);
+  }
+  if (pages.length === 0 && typeof manifestObj?.getProperty === 'function') {
+    const raw = manifestObj.getProperty('annotations');
+    if (Array.isArray(raw)) pages.push(...raw);
+    else if (raw) pages.push(raw);
+  }
+  if (pages.length === 0 && manifestJson && typeof manifestJson === 'object') {
+    const raw = (manifestJson as Record<string, unknown>).annotations;
+    if (Array.isArray(raw)) pages.push(...raw);
+    else if (raw) pages.push(raw);
+  }
+  return pages;
+};
+
 /**
- * Get all annotations for a specific canvas from a manifesto manifest object
+ * Get all annotations for a specific canvas from a manifesto manifest object,
+ * including inline manifest-level annotations targeting this canvas or manifest.
  */
 export const getCanvasAnnotations = (
   manifestoObject: unknown,
   canvasId?: string,
   canvasIndex?: number,
+  manifestJson?: unknown,
 ): ResolvedAnnotation[] => {
   const canvas = pickCanvas(manifestoObject, canvasId, canvasIndex);
   if (!canvas || typeof canvas !== 'object') return [];
@@ -248,9 +281,18 @@ export const getCanvasAnnotations = (
     __jsonld?: { otherContent?: unknown[] };
   };
   const resolvedCanvasId = canvasObj.id || canvasId;
+  const manifestId = readId(manifestJson) || readId(manifestoObject) || undefined;
 
   const results: ResolvedAnnotation[] = [];
+  const seenIds = new Set<string>();
   const fallback = { value: 0 };
+
+  const pushUnique = (resolved: ResolvedAnnotation | null) => {
+    if (!resolved) return;
+    if (seenIds.has(resolved.id)) return;
+    seenIds.add(resolved.id);
+    results.push(resolved);
+  };
 
   // Get annotation pages using manifesto.js API (IIIF v3)
   if (typeof canvasObj.getAnnotations === 'function') {
@@ -265,8 +307,9 @@ export const getCanvasAnnotations = (
         typeof pageObj.getItems === 'function' ? pageObj.getItems() : pageObj.items || [];
 
       for (const annotation of items) {
-        const resolved = resolveAnnotation(annotation, resolvedCanvasId, fallback, 'manifest');
-        if (resolved) results.push(resolved);
+        pushUnique(
+          resolveAnnotation(annotation, resolvedCanvasId, fallback, 'manifest', manifestId),
+        );
       }
     }
   }
@@ -281,10 +324,29 @@ export const getCanvasAnnotations = (
         // Each annotation list can have 'resources' (v2) or 'items'
         const annotations = collectAnnotationItems(annotationList);
         for (const annotation of annotations) {
-          const resolved = resolveAnnotation(annotation, resolvedCanvasId, fallback, 'manifest');
-          if (resolved) results.push(resolved);
+          pushUnique(
+            resolveAnnotation(annotation, resolvedCanvasId, fallback, 'manifest', manifestId),
+          );
         }
       }
+    }
+  }
+
+  // Also check inline manifest-level annotations (IIIF Presentation 3.0)
+  for (const page of collectInlineManifestAnnotationPages(manifestoObject, manifestJson)) {
+    const pageObj = page as {
+      getItems?: () => unknown[];
+      items?: unknown[];
+      resources?: unknown[];
+    };
+    const items =
+      typeof pageObj?.getItems === 'function'
+        ? pageObj.getItems()
+        : collectAnnotationItems(page);
+    for (const annotation of items) {
+      pushUnique(
+        resolveAnnotation(annotation, resolvedCanvasId, fallback, 'manifest', manifestId),
+      );
     }
   }
 
@@ -302,58 +364,62 @@ export const getAnnotationPageAnnotations = (
   pageJson: unknown,
   canvasId?: string,
   provenance: AnnotationProvenance = 'external',
+  manifestId?: string,
 ): ResolvedAnnotation[] => {
   const results: ResolvedAnnotation[] = [];
   const fallback = { value: 0 };
   const items = collectAnnotationItems(pageJson);
   for (const annotation of items) {
-    const resolved = resolveAnnotation(annotation, canvasId, fallback, provenance);
+    const resolved = resolveAnnotation(annotation, canvasId, fallback, provenance, manifestId);
     if (resolved) results.push(resolved);
   }
   return results;
 };
 
-/**
- * Check if a canvas has external annotation references (URLs that need to be fetched)
- * This is important for v2 manifests where annotations are often external
- */
-export const hasExternalAnnotationRefs = (canvas: unknown): boolean => {
-  if (!canvas || typeof canvas !== 'object') return false;
+const hasExternalEntries = (entries: unknown): boolean => {
+  const list = Array.isArray(entries) ? entries : entries ? [entries] : [];
+  for (const entry of list) {
+    if (!entry) continue;
+    if (typeof entry === 'string') return true;
+    if (typeof entry === 'object') {
+      const id = readId(entry as IIIFIdentifiable);
+      if (!id) continue;
+      const entryObj = entry as Record<string, unknown> & { getItems?: () => unknown[] };
+      let hasInlineItems = false;
+      if (typeof entryObj.getItems === 'function') {
+        const items = entryObj.getItems();
+        hasInlineItems = Array.isArray(items) && items.length > 0;
+      } else {
+        hasInlineItems =
+          (Array.isArray(entryObj.items) && entryObj.items.length > 0) ||
+          (Array.isArray(entryObj.resources) && entryObj.resources.length > 0);
+      }
+      if (!hasInlineItems) return true;
+    }
+  }
+  return false;
+};
 
-  const canvasObj = canvas as {
+/**
+ * Check if a canvas or manifest has external annotation references (URLs that need to be fetched),
+ * covering both IIIF v2 `otherContent` and IIIF v3 `annotations`.
+ */
+export const hasExternalAnnotationRefs = (resource: unknown): boolean => {
+  if (!resource || typeof resource !== 'object') return false;
+
+  const obj = resource as Record<string, unknown> & {
+    getAnnotations?: () => unknown[];
     getProperty?: (prop: string) => unknown;
   };
 
-  // Check for otherContent in v2 manifests using manifesto API
-  if (typeof canvasObj.getProperty === 'function') {
-    const otherContent = canvasObj.getProperty('otherContent');
-    if (Array.isArray(otherContent)) {
-      for (const entry of otherContent) {
-        if (!entry) continue;
-
-        // If it's a string URL, it's an external reference
-        if (typeof entry === 'string') return true;
-
-        // If it has an ID but no inline items/resources, it's an external reference
-        if (typeof entry === 'object') {
-          const id = readId(entry as IIIFIdentifiable);
-          if (id) {
-            const entryObj = entry as Record<string, unknown>;
-            const hasInlineItems =
-              Array.isArray(entryObj.items) || Array.isArray(entryObj.resources);
-            if (!hasInlineItems) return true;
-          }
-        }
-      }
-    }
+  if (typeof obj.getAnnotations === 'function' && hasExternalEntries(obj.getAnnotations())) {
+    return true;
   }
 
-  // Check for annotations property in v3 manifests
-  // Note: In v3, manifesto.js typically loads annotation pages synchronously,
-  // so if getAnnotations() returns pages, they should have items available.
-  // External v3 annotations are less common and are handled by the external
-  // annotation loader when it encounters annotation page URLs in the manifest.
-  // For now, we rely on the external annotation loader to handle v3 external refs.
+  if (typeof obj.getProperty === 'function') {
+    if (hasExternalEntries(obj.getProperty('annotations'))) return true;
+    if (hasExternalEntries(obj.getProperty('otherContent'))) return true;
+  }
 
-  return false;
+  return hasExternalEntries(obj.annotations) || hasExternalEntries(obj.otherContent);
 };

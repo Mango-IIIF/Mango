@@ -124,7 +124,7 @@ export const mapIIIFSearchResult = (
   response.hits.flatMap((hit) =>
     hit.annotations.map((annotation) => ({
       id: annotation.id,
-      text: annotation.text || hit.matchText || "",
+      text: annotation.text || hit.matchText || annotation.label || "",
       label: annotation.label,
       rect: annotation.geometry
         ? {
@@ -218,6 +218,7 @@ export const createAnnotationDerivedStores = ({
         entry.manifesto,
         canvas?.id,
         index,
+        entry.json,
       );
       const key = getCanvasKey(canvas, index);
       return mergeCanvasAnnotations(
@@ -240,7 +241,7 @@ export const createAnnotationDerivedStores = ({
       if (list.length === 0) return [] as IIIFSearchAnnotation[];
       return list.flatMap((canvas, index) => {
         const manifestAnnotations = entry?.manifesto
-          ? getCanvasAnnotations(entry.manifesto, canvas.id, index)
+          ? getCanvasAnnotations(entry.manifesto, canvas.id, index, entry.json)
           : [];
         const key = getCanvasKey(canvas, index);
         return mergeCanvasAnnotations(

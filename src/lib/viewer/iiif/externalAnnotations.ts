@@ -6,6 +6,8 @@ type ExternalAnnotationLoader = {
     canvasJson: unknown,
     canvasKey: string,
     canvasId?: string,
+    manifestJson?: unknown,
+    manifestId?: string,
   ) => Promise<ResolvedAnnotation[]>;
   getForKey: (canvasKey: string) => ResolvedAnnotation[] | undefined;
   clear: () => void;
@@ -35,31 +37,36 @@ const readId = (value: unknown): string => {
 };
 
 /**
- * Collect external annotation page URLs from a canvas
- * These are URLs that need to be fetched to get the annotation content
+ * Collect external annotation page URLs from a canvas or manifest.
+ * These are URLs that need to be fetched to get the annotation content.
  *
- * @param canvas - Either a manifesto canvas object or raw JSON
+ * @param resource - Either a manifesto object (Canvas or Manifest) or raw JSON
  * @returns Array of annotation page URLs that need to be fetched
  */
-export const collectAnnotationPageRefs = (canvas: unknown): string[] => {
-  if (!canvas) return [];
+export const collectAnnotationPageRefs = (resource: unknown): string[] => {
+  if (!resource) return [];
   const refs: string[] = [];
 
   // First try to get annotations via manifesto.js API if available
   let annotationCandidates: unknown[] = [];
-  const canvasRecord = asRecord(canvas);
+  const resourceRecord = asRecord(resource);
 
   // Try manifesto API for v3 annotations
-  if (typeof canvasRecord?.getAnnotations === "function") {
-    const annotationPages = call(canvas, "getAnnotations");
+  if (typeof resourceRecord?.getAnnotations === "function") {
+    const annotationPages = call(resource, "getAnnotations");
     if (Array.isArray(annotationPages)) {
       annotationCandidates.push(...annotationPages);
     }
   }
 
-  // Try manifesto API for v2 otherContent
-  if (typeof canvasRecord?.getProperty === "function") {
-    const otherContent = call(canvas, "getProperty", "otherContent");
+  // Try manifesto API for v3 annotations (Manifest objects expose them via getProperty)
+  // and v2 otherContent
+  if (typeof resourceRecord?.getProperty === "function") {
+    const v3Annotations = call(resource, "getProperty", "annotations");
+    if (v3Annotations) {
+      annotationCandidates.push(...normaliseArray(v3Annotations));
+    }
+    const otherContent = call(resource, "getProperty", "otherContent");
     if (otherContent) {
       annotationCandidates.push(...normaliseArray(otherContent));
     }
@@ -68,21 +75,25 @@ export const collectAnnotationPageRefs = (canvas: unknown): string[] => {
   // Fallback to raw JSON if manifesto API didn't work
   if (annotationCandidates.length === 0) {
     annotationCandidates = [
-      ...normaliseArray(canvasRecord?.annotations),
-      ...normaliseArray(canvasRecord?.otherContent),
+      ...normaliseArray(resourceRecord?.annotations),
+      ...normaliseArray(resourceRecord?.otherContent),
     ];
   }
 
+  const seen = new Set<string>();
   // Process candidates to find external URLs
   for (const entry of annotationCandidates) {
     if (!entry) continue;
     if (typeof entry === "string") {
-      refs.push(entry);
+      if (!seen.has(entry)) {
+        seen.add(entry);
+        refs.push(entry);
+      }
       continue;
     }
 
     const id = readId(entry);
-    if (!id) continue;
+    if (!id || seen.has(id)) continue;
 
     // Check if this is an external reference (has ID but no inline items)
     // For manifesto objects, we need to check if getItems() returns empty or doesn't exist
@@ -94,11 +105,12 @@ export const collectAnnotationPageRefs = (canvas: unknown): string[] => {
     } else {
       // For raw JSON
       hasItems =
-        Array.isArray(entryRecord?.items) ||
-        Array.isArray(entryRecord?.resources);
+        (Array.isArray(entryRecord?.items) && entryRecord.items.length > 0) ||
+        (Array.isArray(entryRecord?.resources) && entryRecord.resources.length > 0);
     }
 
     if (!hasItems) {
+      seen.add(id);
       refs.push(id);
     }
   }
@@ -108,20 +120,66 @@ export const collectAnnotationPageRefs = (canvas: unknown): string[] => {
 export const createExternalAnnotationLoader = (
   fetcher: typeof fetch = fetch,
 ): ExternalAnnotationLoader => {
+  const pageJsonCache = new Map<string, unknown>();
+  const pageRequests = new Map<string, Promise<unknown | null>>();
   const externalAnnotationCache = new Map<string, ResolvedAnnotation[]>();
-  const externalAnnotationRequests = new Set<string>();
   const refKeys = new Map<string, string>();
   const annotationsByKey = new Map<string, ResolvedAnnotation[]>();
   let requestId = 0;
+
+  const fetchPageJson = async (url: string): Promise<unknown | null> => {
+    if (pageJsonCache.has(url)) {
+      return pageJsonCache.get(url) ?? null;
+    }
+    const inflight = pageRequests.get(url);
+    if (inflight) {
+      return inflight;
+    }
+    const promise = (async (): Promise<unknown | null> => {
+      try {
+        const response = await fetcher(url);
+        if (!response.ok) {
+          console.warn(
+            "[Mango ExternalAnnotations] Failed to fetch annotation page",
+            url,
+            "- status:",
+            response.status,
+          );
+          return null;
+        }
+        const pageJson: unknown = await response.json();
+        pageJsonCache.set(url, pageJson);
+        return pageJson;
+      } catch (error) {
+        console.warn(
+          "[Mango ExternalAnnotations] Failed to load annotation page",
+          url,
+          error,
+        );
+        return null;
+      } finally {
+        pageRequests.delete(url);
+      }
+    })();
+    pageRequests.set(url, promise);
+    return promise;
+  };
 
   const load = async (
     canvasJson: unknown,
     canvasKey: string,
     canvasId?: string,
+    manifestJson?: unknown,
+    manifestId?: string,
   ): Promise<ResolvedAnnotation[]> => {
-    if (!canvasJson) return [];
-    const refs = collectAnnotationPageRefs(canvasJson);
-    const refKey = refs.join("|");
+    if (!canvasJson && !manifestJson) return [];
+    const refs = Array.from(
+      new Set([
+        ...collectAnnotationPageRefs(canvasJson),
+        ...collectAnnotationPageRefs(manifestJson),
+      ]),
+    );
+    const refKey = `${manifestId ?? ""}::${refs.join("|")}`;
     const existing = annotationsByKey.get(canvasKey);
     if (refKeys.get(canvasKey) === refKey && existing) {
       return existing;
@@ -135,47 +193,35 @@ export const createExternalAnnotationLoader = (
     const currentRequestId = ++requestId;
     const results = await Promise.all(
       refs.map(async (url) => {
-        const cacheKey = `${canvasId ?? ""}::${url}`;
+        const cacheKey = `${canvasId ?? ""}::${manifestId ?? ""}::${url}`;
         const cached = externalAnnotationCache.get(cacheKey);
         if (cached) {
           return cached;
         }
-        if (externalAnnotationRequests.has(cacheKey)) {
+        const pageJson = await fetchPageJson(url);
+        if (!pageJson) {
           return [];
         }
-        externalAnnotationRequests.add(cacheKey);
-        try {
-          const response = await fetcher(url);
-          if (!response.ok) {
-            console.warn(
-              "[Mango ExternalAnnotations] Failed to fetch annotation page",
-              url,
-              "- status:",
-              response.status,
-            );
-            return [];
-          }
-          const pageJson = await response.json();
-          const parsed = getAnnotationPageAnnotations(pageJson, canvasId);
-          externalAnnotationCache.set(cacheKey, parsed);
-          return parsed;
-        } catch (error) {
-          console.warn(
-            "[Mango ExternalAnnotations] Failed to load annotation page",
-            url,
-            error,
-          );
-          return [];
-        } finally {
-          externalAnnotationRequests.delete(cacheKey);
-        }
+        const parsed = getAnnotationPageAnnotations(
+          pageJson,
+          canvasId,
+          "external",
+          manifestId,
+        );
+        externalAnnotationCache.set(cacheKey, parsed);
+        return parsed;
       }),
     );
 
     if (currentRequestId !== requestId) {
       return annotationsByKey.get(canvasKey) ?? [];
     }
-    const merged = results.flat();
+    const seenIds = new Set<string>();
+    const merged = results.flat().filter((annotation) => {
+      if (seenIds.has(annotation.id)) return false;
+      seenIds.add(annotation.id);
+      return true;
+    });
     annotationsByKey.set(canvasKey, merged);
     return merged;
   };
@@ -184,8 +230,9 @@ export const createExternalAnnotationLoader = (
     annotationsByKey.get(canvasKey);
 
   const clear = () => {
+    pageJsonCache.clear();
+    pageRequests.clear();
     externalAnnotationCache.clear();
-    externalAnnotationRequests.clear();
     refKeys.clear();
     annotationsByKey.clear();
     requestId = 0;

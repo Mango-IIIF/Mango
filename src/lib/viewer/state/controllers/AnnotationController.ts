@@ -202,7 +202,7 @@ export const createAnnotationController = ({
       };
       return resolved;
     }
-    if (value.target && typeof value.target === "object") {
+    if (value.target) {
       const { annotation: resolved } = resolveAnnotationJson(annotation, {
         provenance: "local",
       });

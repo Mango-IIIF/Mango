@@ -1,4 +1,5 @@
 import { derived, type Readable } from "svelte/store";
+import { discoverSearchServices } from "@mango-iiif/iiif-search-client";
 import type { ResolvedAnnotation } from "../../iiif/annotationResolver";
 import {
   resolveMedia,
@@ -146,7 +147,7 @@ const hasSearchProfile = (profile: unknown): boolean => {
   return false;
 };
 
-const hasSearchService = (manifestJson: unknown): boolean => {
+const hasLegacySearchService = (manifestJson: unknown): boolean => {
   if (!manifestJson || typeof manifestJson !== "object") return false;
   const record = manifestJson as Record<string, unknown>;
   // Try to get services from manifesto object first
@@ -167,26 +168,49 @@ const hasSearchService = (manifestJson: unknown): boolean => {
   });
 };
 
+const hasSearchService = (
+  manifestJson: unknown,
+  manifestoObject?: unknown,
+): boolean =>
+  Boolean(
+    (manifestJson && discoverSearchServices(manifestJson)) ||
+      (manifestoObject && discoverSearchServices(manifestoObject)) ||
+      hasLegacySearchService(manifestJson) ||
+      hasLegacySearchService(manifestoObject),
+  );
+
+const hasStoredAnnotations = (
+  records: Record<string, ResolvedAnnotation[]>,
+): boolean => Object.values(records).some((items) => items.length > 0);
+
 const hasManifestAnnotations = (
   manifestoObject: ManifestoManifest | undefined,
+  manifestJson: unknown,
   canvases: CanvasSummary[],
 ): boolean => {
+  if (
+    hasExternalAnnotationRefs(manifestJson) ||
+    hasExternalAnnotationRefs(manifestoObject)
+  ) {
+    return true;
+  }
+
   if (!manifestoObject || canvases.length === 0) return false;
 
   // Get the actual canvas objects from manifesto once (optimization)
   const manifestoCanvases = getManifestCanvases(manifestoObject);
 
   return canvases.some((canvas, index) => {
-    // First check for inline annotations that are immediately available
+    // First check for inline annotations (canvas-level or manifest-level)
     const items = getCanvasAnnotations(
       manifestoObject,
       canvas.id,
       canvas.index,
+      manifestJson,
     );
     if (items.length > 0) return true;
 
-    // Also check if this canvas has external annotation references
-    // This is important for v2 manifests where annotations are often external
+    // Also check if this canvas has external annotation references (v2 or v3)
     const manifestoCanvas = manifestoCanvases[index];
     if (manifestoCanvas && hasExternalAnnotationRefs(manifestoCanvas)) {
       return true;
@@ -376,12 +400,15 @@ export const createViewerDerived = (
   );
 
   const searchAvailable = derived(manifestEntry, (entry) =>
-    hasSearchService(entry?.manifesto ?? entry?.json),
+    hasSearchService(entry?.json, entry?.manifesto),
   );
 
   const annotationsAvailable = derived(
-    [manifestEntry, canvases],
-    ([entry, list]) => hasManifestAnnotations(entry?.manifesto, list),
+    [manifestEntry, canvases, state.userAnnotations, state.externalAnnotations],
+    ([entry, list, userAnnotations, externalAnnotations]) =>
+      hasStoredAnnotations(userAnnotations) ||
+      hasStoredAnnotations(externalAnnotations) ||
+      hasManifestAnnotations(entry?.manifesto, entry?.json, list),
   );
 
   const galleryAvailable = derived([manifestEntry, canvases], ([entry, list]) =>

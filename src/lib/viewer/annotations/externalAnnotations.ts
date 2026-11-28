@@ -14,6 +14,15 @@ const updateRecord = (
   value: ResolvedAnnotation[],
 ) => ({ ...current, [key]: value });
 
+const readManifestId = (json: unknown, fallback?: string): string | undefined => {
+  if (json && typeof json === 'object') {
+    const record = json as Record<string, unknown>;
+    const id = record.id ?? record['@id'];
+    if (typeof id === 'string' && id) return id;
+  }
+  return fallback;
+};
+
 export const createExternalAnnotationEffects = ({
   state,
   derived: derivedStores,
@@ -33,8 +42,10 @@ export const createExternalAnnotationEffects = ({
       const canvas = canvases[index];
       const canvasJson = pickCanvasFromManifest(entry.manifesto, canvas?.id, index);
       const canvasKey = resolveCanvasKey(canvas?.id ?? null, index);
+      const manifestSource = entry.json ?? entry.manifesto;
+      const manifestId = readManifestId(entry.json, entry.id);
       void loader
-        .load(canvasJson, canvasKey, canvas?.id)
+        .load(canvasJson, canvasKey, canvas?.id, manifestSource, manifestId)
         .then((items) => {
           state.externalAnnotations.update((current) => {
             const updated = updateRecord(current, canvasKey, items);
