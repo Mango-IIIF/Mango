@@ -250,18 +250,23 @@
   };
 
   const isDimmed = (id: string): boolean => {
-    if (!hoverAnnotationId && !activeAnnotationId) return false;
-    if (hoverAnnotationId && id === hoverAnnotationId) return false;
-    if (activeAnnotationId && id === activeAnnotationId) return false;
-    return true;
+    if (!hoverAnnotationId) return false;
+    return id !== hoverAnnotationId;
   };
 
+  let focusedShapeActive = $derived(
+    Boolean(activeAnnotationId && rendered.some((shape) => shape.id === activeAnnotationId)),
+  );
+
   let displayShapes = $derived(
-    rendered.map((shape) => ({
+    (focusedShapeActive
+      ? rendered.filter((shape) => shape.id === activeAnnotationId)
+      : rendered
+    ).map((shape) => ({
       ...shape,
       isActive: shape.id === activeAnnotationId,
       isHover: shape.id === hoverAnnotationId,
-      isDimmed: isDimmed(shape.id),
+      isDimmed: focusedShapeActive ? false : isDimmed(shape.id),
     })),
   );
 
@@ -1291,7 +1296,7 @@
       shapes={displayShapes}
       width={overlayWidth}
       height={overlayHeight}
-      labelMode="pill"
+      labelMode={tooltip ? 'none' : 'pill'}
       fallbackLabel={fallbackText}
       onhover={handleAnnotationHover}
       onselect={({ id }) => handleAnnotationSelect(id)}
