@@ -115,14 +115,10 @@
       .av-demo-viewer {
         display: block;
         width: 100%;
-        height: min(74vh, 720px);
-        min-height: 480px;
         --mango-viewer-height: min(74vh, 720px);
       }
 
       .av-demo-viewer--stacked {
-        height: min(82vh, 840px);
-        min-height: 560px;
         --mango-viewer-height: min(82vh, 840px);
       }
 
@@ -252,6 +248,10 @@
                   <input type="checkbox" data-toggle="showAudioArtwork" checked />
                   <span>Show audio artwork</span>
                 </label>
+                <label class="av-demo-toggle">
+                  <input type="checkbox" data-toggle="audioAutoHeight" />
+                  <span>Auto height</span>
+                </label>
               </div>
             </div>
           </div>
@@ -305,6 +305,7 @@
         panelAnnotations: readBool('annotations', true),
         panelMetadata: readBool('metadata', true),
         showAudioArtwork: readBool('artwork', true),
+        audioAutoHeight: readBool('autoHeight', false),
       };
 
       const viewer = document.querySelector('[data-av-viewer]');
@@ -334,6 +335,8 @@
           if (value) url.searchParams.delete(key);
           else url.searchParams.set(key, '0');
         }
+        if (state.audioAutoHeight) url.searchParams.set('autoHeight', '1');
+        else url.searchParams.delete('autoHeight');
         if (state.manifest) url.searchParams.set('manifest', state.manifest);
         else url.searchParams.delete('manifest');
         window.history.replaceState({}, '', url);
@@ -356,6 +359,10 @@
         };
         if (Object.keys(panels).length > 0) av.panels = panels;
         if (!state.showAudioArtwork) av.showAudioArtwork = false;
+        if (state.audioAutoHeight) {
+          av.height = 'auto';
+          av.maxPanelHeight = '480px';
+        }
 
         const config = {
           theme: state.theme,

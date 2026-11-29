@@ -91,6 +91,12 @@
       ($mediaType === 'audio' || $mediaType === 'video') &&
       (avLayout === 'split' || avLayout === 'stacked'),
   );
+  let hostRequestsAutoHeight = $state(false);
+  let autoHeightAudio = $derived(
+    useAVLayout &&
+      $mediaType === 'audio' &&
+      (normalisedConfig.av?.height === 'auto' || hostRequestsAutoHeight),
+  );
   let lastConfigInput:ViewerConfig|undefined;
   let lastConfigTheme:ViewerConfig['theme']=initialConfig.theme;
   let lastPluginsInput:ViewerPlugin[]|undefined;
@@ -155,14 +161,18 @@
   $effect(()=>{const current=$selectedCanvasIndex;if(current!==lastCanvasIndex){lastCanvasIndex=current;oncanvaschange?.({canvasIndex:current});}});
   $effect(()=>{const collection=$collectionEntry;if(!collection?.json||manifestId!==collection.id)return;const first=findFirstManifestId(collection.json);if(first)manifestId=first;});
   $effect(()=>{if(!viewerRoot)return;const update=(entries?:ResizeObserverEntry[])=>{const entryWidth=entries?.[0]?.contentBoxSize?.[0]?.inlineSize;const width=typeof entryWidth==='number'&&entryWidth>0?entryWidth:(viewerRoot?.clientWidth??0);if(width>0){narrow=width<=1024;mobile=width<=768;return;}if(typeof window.matchMedia==='function'){narrow=window.matchMedia('(max-width: 1024px)').matches;mobile=window.matchMedia('(max-width: 768px)').matches;}};update();if(typeof ResizeObserver==='undefined')return;const observer=new ResizeObserver(update);observer.observe(viewerRoot);return()=>observer.disconnect();});
+  $effect(()=>{if(!viewerRoot||typeof getComputedStyle!=='function')return;const rootNode=viewerRoot.getRootNode();const host=rootNode instanceof ShadowRoot?rootNode.host:null;const target=host instanceof HTMLElement?host:viewerRoot;const check=()=>{hostRequestsAutoHeight=getComputedStyle(target).getPropertyValue('--mango-viewer-height').trim().toLowerCase()==='auto';};check();if(!host||typeof MutationObserver==='undefined')return;const observer=new MutationObserver(check);observer.observe(host,{attributes:true,attributeFilter:['style','class']});return()=>observer.disconnect();});
+  $effect(()=>{if(!viewerRoot)return;const rootNode=viewerRoot.getRootNode();const host=rootNode instanceof ShadowRoot?rootNode.host:null;if(!(host instanceof HTMLElement))return;if(autoHeightAudio)host.setAttribute('data-av-auto-height','');else host.removeAttribute('data-av-auto-height');return()=>host.removeAttribute('data-av-auto-height');});
   onMount(()=>fullscreenController.attach()); onDestroy(()=>controller.destroy());
 </script>
 
-<div class="viewer" class:viewer--headless={!chrome} class:viewer--no-header={chrome&&!hasTopRow} data-theme={theme} bind:this={viewerRoot}>
+<div class="viewer" class:viewer--headless={!chrome} class:viewer--no-header={chrome&&!hasTopRow} class:viewer--auto-height={autoHeightAudio} data-theme={theme} bind:this={viewerRoot}>
   {#if hasTopRow}<div class="viewer__top-row">{#if showHeaderBrand||showHeaderTitle}<ViewerHeader {manifestId} manifestEntry={$manifestEntry} showBrand={showHeaderBrand} showTitle={showHeaderTitle}/>{/if}<div class="viewer__top-actions">{#if $pluginSlots.top.length}<PluginSlot slot="top" plugins={$pluginSlots.top} context={pluginContext}/>{/if}{#if showHeaderFullscreen}<button class="viewer__fullscreen-btn viewer__fullscreen-btn--labelled" type="button" onclick={()=>fullscreenController.toggle()} aria-label={isFullscreen?$t('viewer.stage.controls.closeFullscreen'):$t('viewer.stage.controls.enterFullscreen')}>{#if isFullscreen}<Shrink aria-hidden="true"/>{:else}<Expand aria-hidden="true"/>{/if}<span>{isFullscreen?$t('viewer.stage.controls.closeFullscreen'):$t('viewer.stage.controls.fullscreen')}</span></button>{/if}</div></div>{/if}
   {#if useAVLayout}
     <AVWorkspaceLayout
       layout={avLayout === 'stacked' ? 'stacked' : 'split'}
+      autoHeight={autoHeightAudio}
+      maxPanelHeight={normalisedConfig.av?.maxPanelHeight}
       oncollectionSelect={handleCollectionSelect}
       oncanvasSelect={(d)=>requestCanvas(d.index)}
     >
@@ -350,6 +360,12 @@
 
   .viewer--no-header :global(.av-workspace) {
     border-top: 0;
+  }
+
+  .viewer--auto-height {
+    height: auto;
+    overflow: visible;
+    container: mango-viewer / inline-size;
   }
 
   .viewer--headless .viewer__grid {

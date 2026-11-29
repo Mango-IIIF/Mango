@@ -331,9 +331,36 @@ const bodyByPath = (
 };
 
 /**
+ * Extracts deduplicated classification labels (`purpose: 'classifying'`) in the
+ * viewer's preferred language so cards can display them as compact badges
+ * instead of treating them as the main heading or body copy.
+ */
+export const selectClassifications = (
+  bodies: readonly AnnotationBody[] | undefined,
+  preferredLanguages?: readonly string[],
+): string[] => {
+  if (!bodies?.length) return [];
+  const langs = expandPreferredLanguages(preferredLanguages);
+  const classifying = bodies.filter(
+    (body) => body.purpose === 'classifying' && Boolean(body.value?.trim()),
+  );
+  if (classifying.length === 0) return [];
+
+  const distinctLanguages = new Set(
+    classifying.map((body) => body.language?.toLowerCase()).filter(Boolean),
+  );
+  if (distinctLanguages.size > 1) {
+    const chosen = pickBestLanguageItem(classifying, langs);
+    return chosen?.value?.trim() ? [chosen.value.trim()] : [];
+  }
+
+  return Array.from(new Set(classifying.map((body) => body.value!.trim())));
+};
+
+/**
  * Collapses `Choice` alternatives and parallel multi-language text bodies to the
  * viewer's preferred language for display, omitting text already shown in the
- * card heading.
+ * card heading and classification bodies shown as badges.
  */
 export const selectDisplayBodies = (
   bodies: readonly AnnotationBody[] | undefined,
@@ -389,9 +416,11 @@ export const selectDisplayBodies = (
     if (chosen) deduped.push(chosen);
   }
 
-  // 3. Omit plain-text bodies whose exact value is already the card's heading.
+  // 3. Omit classifying bodies (rendered as compact chips) and plain-text
+  //    bodies whose exact value is already the card's heading.
   const normalizedHeading = heading?.trim();
   return deduped.filter((body) => {
+    if (body.purpose === 'classifying') return false;
     if (body.type === 'image') return Boolean(body.src);
     if (body.type === 'html') return Boolean(body.value);
     if (body.type === 'text') {
@@ -498,16 +527,24 @@ export const projectToResolved = (
   const localizedAnnotationLabel = selectLocalizedLabel(annotation.label, preferredLanguages);
 
   // Determine the primary display text and its language:
-  // 1. Selected textual body (`projection.text`)
+  // 1. Selected textual body (`projection.text`), unless it only came from a
+  //    `classifying` body (e.g. "Person") when a real tag/label/text body exists
   // 2. Tagging bodies (in the preferred language)
   // 3. Localized labels on linked/identifying SpecificResource bodies (e.g. Wikidata entities)
+  // 4. Fallback to `projection.text` if classifying is all the annotation carries
   const labeledResourceBodies = projectedBodies.filter((body) => Boolean(body.label?.trim()));
+  const matchingTextBodies = projection.text
+    ? projectedBodies.filter((body) => body.value === projection.text)
+    : [];
+  const textIsOnlyClassifying =
+    matchingTextBodies.length > 0 &&
+    matchingTextBodies.every((body) => body.purpose === 'classifying');
+
   let text: string | undefined;
   let textLanguage: string | undefined;
-  if (projection.text) {
+  if (projection.text && !textIsOnlyClassifying) {
     text = projection.text;
-    const textBodies = projectedBodies.filter((body) => body.value === projection.text);
-    textLanguage = pickBestLanguageItem(textBodies, preferredLanguages)?.language;
+    textLanguage = pickBestLanguageItem(matchingTextBodies, preferredLanguages)?.language;
   } else if (tags.length > 0) {
     text = tags.join(', ');
     textLanguage = resolvedTagBodies[0]?.language;
@@ -517,6 +554,9 @@ export const projectToResolved = (
     );
     text = uniqueLabels.join(', ');
     textLanguage = labeledResourceBodies[0]?.labelLanguage;
+  } else if (projection.text) {
+    text = projection.text;
+    textLanguage = pickBestLanguageItem(matchingTextBodies, preferredLanguages)?.language;
   }
 
   return {

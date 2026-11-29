@@ -9,6 +9,8 @@ import {
   createMangoAnnotation,
   projectToResolved,
   resolveAnnotationJson,
+  selectClassifications,
+  selectDisplayBodies,
   shapeFromResolved,
   shapeTool,
 } from '../canonical';
@@ -327,5 +329,50 @@ describe('linked resource bodies', () => {
   it('drops a link that is not http(s)', () => {
     const bodies = resolve({ type: 'SpecificResource', source: 'javascript:alert(1)' });
     expect(bodies?.[0].href).toBeUndefined();
+  });
+});
+
+describe('classifying bodies on AI-suggested tags', () => {
+  it('uses the tagging text rather than the classifying body as primary text when label is omitted', () => {
+    const resolved = resolveAnnotationJson(
+      {
+        id: 'https://example.org/anno/tag-1',
+        type: 'Annotation',
+        motivation: 'tagging',
+        body: [
+          { type: 'TextualBody', value: 'Margaret Young', format: 'text/plain', language: 'en', purpose: 'tagging' },
+          { type: 'TextualBody', value: 'Person', format: 'text/plain', purpose: 'classifying' },
+        ],
+        target: `${CANVAS}#t=0,120`,
+      },
+      { provenance: 'manifest', canvasId: CANVAS },
+    ).annotation;
+
+    expect(resolved?.text).toBe('Margaret Young');
+    expect(selectClassifications(resolved?.bodies, ['en'])).toEqual(['Person']);
+    expect(selectDisplayBodies(resolved?.bodies, ['en'], resolved?.text)).toEqual([]);
+  });
+
+  it('prefers annotation label and exposes classifying bodies as badges instead of body copy', () => {
+    const resolved = resolveAnnotationJson(
+      {
+        id: 'https://example.org/anno/tag-2',
+        type: 'Annotation',
+        motivation: 'tagging',
+        label: { en: ['United Nations'] },
+        body: [
+          { type: 'TextualBody', value: 'United Nations', format: 'text/plain', language: 'en', purpose: 'tagging' },
+          { type: 'TextualBody', value: 'Concept', format: 'text/plain', purpose: 'classifying' },
+          { id: 'https://www.wikidata.org/wiki/Q1065', type: 'Text', format: 'text/html', label: { en: ['United Nations'] } },
+        ],
+        target: `${CANVAS}#t=415.12,545.59`,
+      },
+      { provenance: 'manifest', canvasId: CANVAS },
+    ).annotation;
+
+    expect(resolved?.label).toBe('United Nations');
+    expect(resolved?.text).toBe('United Nations');
+    expect(selectClassifications(resolved?.bodies, ['en'])).toEqual(['Concept']);
+    expect(selectDisplayBodies(resolved?.bodies, ['en'], resolved?.label)).toEqual([]);
   });
 });

@@ -333,4 +333,12 @@
     height: var(--mango-viewer-height, 100dvh);
   }
 
+  :host([data-av-auto-height]) {
+    height: auto;
+  }
+
+  :host([data-av-auto-height]) .element-root {
+    height: auto;
+  }
+
 </style>

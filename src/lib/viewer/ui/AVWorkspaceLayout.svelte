@@ -35,6 +35,8 @@
 
   interface Props {
     layout?: Exclude<ViewerAVLayout, 'sidebar'>;
+    autoHeight?: boolean;
+    maxPanelHeight?: string | number;
     stage?: Snippet;
     oncanvasSelect?: (payload: { index: number }) => void;
     oncollectionSelect?: (selection: CollectionSelection) => void;
@@ -42,6 +44,8 @@
 
   let {
     layout = 'split',
+    autoHeight = false,
+    maxPanelHeight = undefined,
     stage = undefined,
     oncanvasSelect = undefined,
     oncollectionSelect = undefined,
@@ -93,6 +97,15 @@
   const panelOverrides = $derived($config?.av?.panels);
   const showAudioArtwork = $derived($config?.av?.showAudioArtwork !== false);
   const isCompactAudio = $derived($mediaType === 'audio' && !showAudioArtwork);
+  const maxPanelHeightCss = $derived.by(() => {
+    if (typeof maxPanelHeight === 'number' && Number.isFinite(maxPanelHeight) && maxPanelHeight > 0) {
+      return `${maxPanelHeight}px`;
+    }
+    if (typeof maxPanelHeight === 'string' && maxPanelHeight.trim()) {
+      return maxPanelHeight.trim();
+    }
+    return '480px';
+  });
 
   const hasMetadataContent = $derived(
     Boolean(
@@ -121,7 +134,7 @@
     ) {
       result.push('annotations');
     }
-    if ($allowSearch && panelOverrides?.search !== false) {
+    if ($allowSearch && panelOverrides?.search === true) {
       result.push('search');
     }
     if ($allowMetadata && hasMetadataContent && panelOverrides?.metadata !== false) {
@@ -155,10 +168,18 @@
     return undefined;
   });
 
+  let lastManifestId: string | undefined;
   $effect(() => {
-    void $manifestId;
-    userToggledTab = false;
-    activeTab = null;
+    const current = $manifestId;
+    if (lastManifestId === undefined) {
+      lastManifestId = current;
+      return;
+    }
+    if (current !== lastManifestId) {
+      lastManifestId = current;
+      userToggledTab = false;
+      activeTab = null;
+    }
   });
 
   $effect(() => {
@@ -267,8 +288,10 @@
   class:av-workspace--stacked={layout === 'stacked'}
   class:av-workspace--audio={$mediaType === 'audio'}
   class:av-workspace--audio-compact={isCompactAudio}
+  class:av-workspace--auto-height={autoHeight}
   class:av-workspace--collapsed={activeTab === null && availableTabs.length > 0}
   class:av-workspace--no-panel={availableTabs.length === 0}
+  style:--mango-av-max-panel-height={autoHeight ? maxPanelHeightCss : undefined}
 >
   <main class="av-workspace__stage" aria-label={$t('viewer.stage.label')}>
     <div class="av-workspace__player">
@@ -487,10 +510,30 @@
     overflow: hidden;
   }
 
-  .av-workspace--stacked:not(.av-workspace--collapsed):not(.av-workspace--no-panel)
+  .av-workspace--stacked:not(.av-workspace--collapsed):not(.av-workspace--no-panel):not(
+      .av-workspace--audio
+    )
     .av-workspace__player {
     height: clamp(220px, min(calc(100cqw * 9 / 16), 54cqh), 520px);
     width: 100%;
+  }
+
+  /* Auto-height mode (audio): shrink-wrap to content and cap open panel with internal scrolling. */
+  .av-workspace--auto-height,
+  .av-workspace--split.av-workspace--auto-height,
+  .av-workspace--stacked.av-workspace--auto-height,
+  .av-workspace--collapsed.av-workspace--auto-height {
+    height: auto;
+    overflow: visible;
+  }
+
+  .av-workspace--auto-height .av-workspace__body {
+    max-height: var(--mango-av-max-panel-height, 480px);
+    overflow-y: auto;
+  }
+
+  .av-workspace--auto-height.av-workspace--split:not(.av-workspace--collapsed) {
+    align-items: start;
   }
 
   .av-workspace--stacked.av-workspace--collapsed:not(.av-workspace--audio)

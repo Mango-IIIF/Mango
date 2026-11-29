@@ -4,6 +4,7 @@
   import { sanitizeHtml } from '../util/sanitiseHtml';
   import {
     expandPreferredLanguages,
+    selectClassifications,
     selectDisplayBodies,
   } from '../../features/annotations/canonical';
   import type { AnnotationBody, ResolvedAnnotation } from '../../iiif/annotationResolver';
@@ -74,11 +75,21 @@
 {#snippet cardContent(annotation: ResolvedAnnotation)}
   {@const heading = headingFor(annotation)}
   {@const headingLang = headingLanguageFor(annotation)}
+  {@const classifications = selectClassifications(annotation.bodies, preferredLanguages)}
   {@const displayBodies = selectDisplayBodies(annotation.bodies, preferredLanguages, heading)}
-  {#if annotation.motivation?.includes('tagging') || annotation.time}
+  {#if annotation.motivation?.includes('tagging') || classifications.length > 0 || annotation.time}
     <div class="annotation-list__header">
-      {#if annotation.motivation?.includes('tagging')}
-        <span class="annotation-list__badge">{$t('viewer.panels.annotations.tag')}</span>
+      {#if annotation.motivation?.includes('tagging') || classifications.length > 0}
+        <div class="annotation-list__badges">
+          {#if annotation.motivation?.includes('tagging')}
+            <span class="annotation-list__badge">{$t('viewer.panels.annotations.tag')}</span>
+          {/if}
+          {#each classifications as classification (classification)}
+            <span class="annotation-list__badge annotation-list__badge--classification">
+              {classification}
+            </span>
+          {/each}
+        </div>
       {/if}
       {#if annotation.time}
         <time class="annotation-list__meta">
@@ -356,6 +367,14 @@
     gap: 8px;
   }
 
+  .annotation-list__badges {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+  }
+
   .annotation-list__badge {
     padding: 2px 6px;
     border-radius: 999px;
@@ -366,6 +385,14 @@
     letter-spacing: 0.08em;
   }
 
+  .annotation-list__badge--classification {
+    background: var(--viewer-panel, rgba(255, 255, 255, 0.08));
+    border: 1px solid var(--viewer-panel-border, rgba(255, 255, 255, 0.14));
+    color: var(--viewer-muted);
+    text-transform: none;
+    letter-spacing: 0.02em;
+  }
+
   .annotation-list__label {
     color: var(--viewer-text);
     font-weight: 600;
@@ -373,6 +400,7 @@
   }
 
   .annotation-list__meta {
+    margin-left: auto;
     font-size: 11px;
     font-variant-numeric: tabular-nums;
     color: var(--viewer-muted);

@@ -36,10 +36,14 @@ const avConfig = (config?: ViewerConfig): AVPlayerConfig => {
   const {
     layout: _layout,
     showAudioArtwork: _showAudioArtwork,
+    height: _height,
+    maxPanelHeight: _maxPanelHeight,
     ...playerConfig
   } = config?.av ?? {};
   void _layout;
   void _showAudioArtwork;
+  void _height;
+  void _maxPanelHeight;
   return {
     ...playerConfig,
     controls: {

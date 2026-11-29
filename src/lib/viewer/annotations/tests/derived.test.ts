@@ -129,4 +129,35 @@ describe('read-only annotation overrides', () => {
     state.searchQuery.set('Third');
     expect(get(stores.searchHits)).toEqual([]);
   });
+
+  it('excludes supplementing timed-text transcript annotations from displayAnnotations', () => {
+    const { state, stores } = makeStores();
+
+    state.externalAnnotations.set({
+      [canvasId]: [
+        {
+          id: 'caption-vtt',
+          motivation: ['supplementing'],
+          text: 'English transcript',
+          bodies: [
+            {
+              type: 'unknown',
+              format: 'text/vtt',
+              href: 'https://example.org/transcript.vtt',
+              label: 'English transcript',
+            },
+          ],
+        },
+        {
+          id: 'real-tag',
+          motivation: ['tagging'],
+          text: 'Margaret Young',
+          time: { start: 10 },
+          bodies: [{ type: 'text', value: 'Margaret Young', purpose: 'tagging' }],
+        },
+      ],
+    });
+
+    expect(get(stores.displayAnnotations).map((item) => item.id)).toEqual(['real-tag']);
+  });
 });

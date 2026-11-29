@@ -31,7 +31,7 @@ export type ViewerContext = {
   };
 };
 
-const VIEWER_CONTEXT_KEY = Symbol("mango-viewer-context");
+export const VIEWER_CONTEXT_KEY = Symbol("mango-viewer-context");
 
 export const setViewerContext = (context: ViewerContext): ViewerContext =>
   setContext(VIEWER_CONTEXT_KEY, context);

@@ -10,6 +10,7 @@ import type { AVPlayerConfig } from '@mango-iiif/av/core';
 export type ViewerAVLayout = 'sidebar' | 'split' | 'stacked';
 
 export type ViewerAVPanelsConfig = NonNullable<AVPlayerConfig['panels']> & {
+  /** Include the IIIF Content Search tab in AV layouts. Defaults to `false` (opt-in) because Transcript provides inline search. */
   search?: boolean;
   collection?: boolean;
 };
@@ -18,6 +19,18 @@ export type ViewerAVConfig = Omit<AVPlayerConfig, 'panels'> & {
   layout?: ViewerAVLayout;
   /** Show the cover artwork / title header above the audio player controls. Defaults to `true`. */
   showAudioArtwork?: boolean;
+  /**
+   * Height behaviour for audio canvases in `split` and `stacked` layouts:
+   * - `'auto'`: size the viewer to its audio controls, optional artwork, tab bar,
+   *   and open tab panel (scrolling past `maxPanelHeight`).
+   * - `'fill'` (default): fill the host element's height.
+   */
+  height?: 'auto' | 'fill';
+  /**
+   * Maximum height for an open AV panel when `av.height` is `'auto'` (or `--mango-viewer-height: auto` on audio).
+   * Accepts a CSS length string (e.g. `'480px'`) or pixel number. Defaults to `'480px'`.
+   */
+  maxPanelHeight?: string | number;
   /** Control which tabs appear in the AV panel. Empty tabs are automatically hidden. */
   panels?: ViewerAVPanelsConfig;
 };
