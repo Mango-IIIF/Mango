@@ -230,18 +230,18 @@
     gap: 12px;
     border: 1px solid var(--viewer-panel-border, rgba(255, 255, 255, 0.12));
     border-radius: var(--viewer-control-radius, 8px);
-    background: rgba(255, 255, 255, 0.045);
+    background: var(--viewer-well-bg, rgba(255, 255, 255, 0.045));
     color: var(--viewer-text);
     text-align: left;
     cursor: pointer;
   }
 
   .annotation-visibility-toggle:hover {
-    background: rgba(255, 255, 255, 0.075);
+    background: var(--viewer-toolbar-button-hover-bg, rgba(255, 255, 255, 0.075));
   }
 
   .annotation-visibility-toggle:focus-visible {
-    outline: 2px solid var(--viewer-accent-2, #2ac7ff);
+    outline: 2px solid var(--viewer-focus-ring, var(--viewer-accent-2, #2ac7ff));
     outline-offset: 2px;
   }
 
@@ -271,7 +271,7 @@
     padding: 2px;
     border: 1px solid var(--viewer-panel-border, rgba(255, 255, 255, 0.18));
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.12);
+    background: var(--viewer-panel-border, rgba(255, 255, 255, 0.12));
     transition: background-color 160ms ease, border-color 160ms ease;
   }
 
@@ -285,11 +285,12 @@
   }
 
   .annotation-visibility-toggle--active .annotation-visibility-toggle__switch {
-    border-color: var(--viewer-accent-2, #2ac7ff);
-    background: var(--viewer-accent-2, #2ac7ff);
+    border-color: var(--viewer-link, var(--viewer-accent-2, #2ac7ff));
+    background: var(--viewer-link, var(--viewer-accent-2, #2ac7ff));
   }
 
   .annotation-visibility-toggle--active .annotation-visibility-toggle__switch span {
+    background: #ffffff;
     transform: translateX(14px);
   }
 
@@ -306,9 +307,9 @@
     gap: 6px;
     padding: 8px 10px;
     border-radius: 10px;
-    background: rgba(255, 255, 255, 0.05);
+    background: var(--viewer-well-bg, rgba(255, 255, 255, 0.05));
     font-size: 12px;
-    border: 1px solid transparent;
+    border: 1px solid var(--viewer-panel-border, transparent);
   }
 
   .annotation-list__content {
@@ -344,12 +345,12 @@
   }
 
   .annotation-list__item--active {
-    border-color: color-mix(in srgb, var(--viewer-accent-2, #2ac7ff) 7%, transparent);
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--viewer-accent-2, #2ac7ff) 2%, transparent);
+    border-color: var(--viewer-focus-ring, var(--viewer-accent-2, #2ac7ff));
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--viewer-focus-ring, #2ac7ff) 35%, transparent);
   }
 
   .annotation-list__select:focus-visible {
-    outline: 2px solid color-mix(in srgb, var(--viewer-accent-2, #2ac7ff) 6%, transparent);
+    outline: 2px solid var(--viewer-focus-ring, var(--viewer-accent-2, #2ac7ff));
     outline-offset: 2px;
   }
 
@@ -415,7 +416,7 @@
   }
 
   .annotation-list__links a {
-    color: var(--viewer-accent-2, #2ac7ff);
+    color: var(--viewer-link, var(--viewer-accent-2, #2ac7ff));
     overflow-wrap: anywhere;
   }
 
@@ -445,7 +446,7 @@
   }
 
   :global(.annotation-body--html a) {
-    color: var(--viewer-accent-2);
+    color: var(--viewer-link, var(--viewer-accent-2, #2ac7ff));
   }
 
   :global(.annotation-body--html img) {

@@ -946,13 +946,13 @@
   }
 
   .av-workspace__body :global(a) {
-    color: var(--viewer-accent-2, #2ac7ff);
+    color: var(--viewer-link, var(--viewer-accent-2, #2ac7ff));
   }
 
   .av-workspace__body :global(mango-av-chapters),
   .av-workspace__body :global(mango-av-transcript) {
     display: block;
-    --mango-av-accent: var(--viewer-accent-2, #2ac7ff);
+    --mango-av-accent: var(--viewer-link, var(--viewer-accent-2, #2ac7ff));
     --mango-av-accent-contrast: #fff;
     --mango-av-accent-tint: color-mix(in srgb, var(--viewer-accent-2, #2ac7ff) 14%, transparent);
     --mango-av-background: transparent;

@@ -1336,12 +1336,13 @@
     transform: translateX(-50%);
     padding: 8px 10px;
     border-radius: 10px;
-    background: rgba(12, 16, 22, 0.92);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: var(--viewer-dock-tooltip-bg, rgba(12, 16, 22, 0.94));
+    border: 1px solid
+      var(--viewer-dock-button-border, var(--viewer-panel-border, rgba(255, 255, 255, 0.14)));
     color: var(--viewer-text, #e8edf4);
     font-size: 12px;
     line-height: 1.4;
-    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+    box-shadow: var(--viewer-dock-button-shadow, 0 12px 30px rgba(0, 0, 0, 0.45));
     pointer-events: auto;
     z-index: 2;
   }

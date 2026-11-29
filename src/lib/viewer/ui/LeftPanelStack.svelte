@@ -357,7 +357,7 @@
   }
 
   .panel-stack--left :global(a) {
-    color: var(--viewer-accent-2, #2ac7ff);
+    color: var(--viewer-link, var(--viewer-accent-2, #2ac7ff));
     font-weight: 600;
     text-decoration: underline;
     text-decoration-thickness: 2px;
@@ -365,13 +365,13 @@
   }
 
   .panel-stack--left :global(a:visited) {
-    color: var(--viewer-accent-2, #2ac7ff);
+    color: var(--viewer-link, var(--viewer-accent-2, #2ac7ff));
   }
 
   .panel-stack--left :global(a:hover),
   .panel-stack--left :global(a:focus-visible) {
-    color: var(--viewer-accent, #e07a3f);
-    outline: 2px solid currentColor;
+    color: var(--viewer-text);
+    outline: 2px solid var(--viewer-focus-ring, currentColor);
     outline-offset: 2px;
   }
 

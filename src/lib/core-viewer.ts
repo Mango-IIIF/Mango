@@ -69,6 +69,8 @@ export default ViewerCore;
 export type ViewerHeaderProps = {
   manifestId?: string;
   manifestEntry?: ManifestEntry;
+  showBrand?: boolean;
+  showTitle?: boolean;
   brand?: string;
   buttonTitle?: string;
   buttonLabel?: string;
