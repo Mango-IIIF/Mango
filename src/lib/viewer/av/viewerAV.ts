@@ -53,6 +53,7 @@ const avConfig = (config?: ViewerConfig): AVPlayerConfig => {
     },
     audioArt: {
       captions: 'context',
+      show: config?.av?.showAudioArtwork !== false,
       ...playerConfig.audioArt,
     },
     preferredLanguages: preferredLanguages(config),

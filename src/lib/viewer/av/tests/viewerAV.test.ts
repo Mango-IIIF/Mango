@@ -269,6 +269,7 @@ describe('viewer AV integration', () => {
       autoAdvance: false,
     });
     expect(integration.controller.config.audioArt).toEqual({
+      show: true,
       title: '',
       captions: 'context',
     });
@@ -277,12 +278,14 @@ describe('viewer AV integration', () => {
     state.config.set({
       av: {
         withCredentials: true,
+        showAudioArtwork: false,
         audioArt: {
           captions: 'line',
         },
       },
     });
     expect(integration.controller.config.audioArt).toEqual({
+      show: false,
       title: '',
       captions: 'line',
     });

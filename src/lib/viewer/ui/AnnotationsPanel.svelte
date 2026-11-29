@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { formatTime } from '@mango-iiif/annotation/model';
   import { getViewerContext } from '../context';
   import { t } from '../../core/i18n';
   import { sanitizeHtml } from '../util/sanitiseHtml';
@@ -56,16 +57,8 @@
   const isSelectable = (annotation: ResolvedAnnotation) =>
     isPlaced(annotation) || Boolean(annotation.time);
 
-  const formatTimestamp = (seconds: number): string => {
-    if (!Number.isFinite(seconds)) return '00:00:00';
-    const total = Math.max(0, Math.floor(seconds));
-    const hours = Math.floor(total / 3600);
-    const minutes = Math.floor((total % 3600) / 60);
-    const secs = total % 60;
-    return [hours, minutes, secs]
-      .map((part) => String(part).padStart(2, '0'))
-      .join(':');
-  };
+  const formatTimestamp = (seconds: number): string =>
+    formatTime(seconds, { padHours: true });
 
   const selectAnnotation = (id: string) => {
     controller.handleAnnotationSelect({ id });

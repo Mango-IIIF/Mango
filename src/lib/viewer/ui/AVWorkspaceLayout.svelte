@@ -9,12 +9,14 @@
   import {
     ChevronLeft,
     ChevronRight,
+    Expand,
     Info,
     ListOrdered,
     ListTree,
     MessageSquare,
     MessageSquareText,
     Search,
+    Shrink,
   } from '@lucide/svelte';
   import type { Component, Snippet } from 'svelte';
   import { t } from '../../core/i18n';
@@ -37,18 +39,24 @@
     layout?: Exclude<ViewerAVLayout, 'sidebar'>;
     autoHeight?: boolean;
     maxPanelHeight?: string | number;
+    showFullscreen?: boolean;
+    isFullscreen?: boolean;
     stage?: Snippet;
     oncanvasSelect?: (payload: { index: number }) => void;
     oncollectionSelect?: (selection: CollectionSelection) => void;
+    onfullscreentoggle?: () => void;
   }
 
   let {
     layout = 'split',
     autoHeight = false,
     maxPanelHeight = undefined,
+    showFullscreen = false,
+    isFullscreen = false,
     stage = undefined,
     oncanvasSelect = undefined,
     oncollectionSelect = undefined,
+    onfullscreentoggle = undefined,
   }: Props = $props();
 
   const viewer = getViewerContext();
@@ -294,6 +302,25 @@
   style:--mango-av-max-panel-height={autoHeight ? maxPanelHeightCss : undefined}
 >
   <main class="av-workspace__stage" aria-label={$t('viewer.stage.label')}>
+    {#if showFullscreen && availableTabs.length === 0}
+      <button
+        type="button"
+        class="av-workspace__fullscreen-btn av-workspace__fullscreen-btn--floating"
+        aria-label={isFullscreen
+          ? $t('viewer.stage.controls.closeFullscreen')
+          : $t('viewer.stage.controls.enterFullscreen')}
+        title={isFullscreen
+          ? $t('viewer.stage.controls.closeFullscreen')
+          : $t('viewer.stage.controls.enterFullscreen')}
+        onclick={() => onfullscreentoggle?.()}
+      >
+        {#if isFullscreen}
+          <Shrink aria-hidden="true" />
+        {:else}
+          <Expand aria-hidden="true" />
+        {/if}
+      </button>
+    {/if}
     <div class="av-workspace__player">
       {@render stage?.()}
     </div>
@@ -344,51 +371,77 @@
       aria-label={$t('viewer.panels.contents.label')}
       onkeydown={guardHotkeys}
     >
-      <div
-        class="av-workspace__tabs"
-        role="tablist"
-        aria-orientation={layout === 'split' && activeTab === null && !isCompactAudio
-          ? 'vertical'
-          : 'horizontal'}
-        aria-label={$t('viewer.panels.contents.tabs')}
-      >
-        {#each availableTabs as tabId, index (tabId)}
-          {@const isSelected = activeTab === tabId}
-          <button
-            bind:this={tabButtons[index]}
-            id="av-tab-{tabId}"
-            type="button"
-            role="tab"
-            class="av-workspace__tab"
-            class:av-workspace__tab--active={isSelected}
-            aria-selected={isSelected}
-            aria-expanded={isSelected}
-            aria-controls={isSelected ? `av-tabpanel-${tabId}` : undefined}
-            tabindex={isSelected || (activeTab === null && index === 0) ? 0 : -1}
-            onclick={() => toggleTab(tabId)}
-            onkeydown={(event) => handleTabKeydown(event, index)}
-          >
-            <span class="av-workspace__tab-icon" aria-hidden="true">
-              {#if tabId === 'transcript'}
-                <MessageSquareText />
-              {:else if tabId === 'chapters'}
-                <ListOrdered />
-              {:else if tabId === 'annotations'}
-                <MessageSquare />
-              {:else if tabId === 'search'}
-                <Search />
-              {:else if tabId === 'metadata'}
-                <Info />
-              {:else if tabId === 'collection'}
-                <ListTree />
+      <div class="av-workspace__bar">
+        <div
+          class="av-workspace__tabs"
+          role="tablist"
+          aria-orientation={layout === 'split' && activeTab === null && !isCompactAudio
+            ? 'vertical'
+            : 'horizontal'}
+          aria-label={$t('viewer.panels.contents.tabs')}
+        >
+          {#each availableTabs as tabId, index (tabId)}
+            {@const isSelected = activeTab === tabId}
+            <button
+              bind:this={tabButtons[index]}
+              id="av-tab-{tabId}"
+              type="button"
+              role="tab"
+              class="av-workspace__tab"
+              class:av-workspace__tab--active={isSelected}
+              aria-selected={isSelected}
+              aria-expanded={isSelected}
+              aria-controls={isSelected ? `av-tabpanel-${tabId}` : undefined}
+              tabindex={isSelected || (activeTab === null && index === 0) ? 0 : -1}
+              onclick={() => toggleTab(tabId)}
+              onkeydown={(event) => handleTabKeydown(event, index)}
+            >
+              <span class="av-workspace__tab-icon" aria-hidden="true">
+                {#if tabId === 'transcript'}
+                  <MessageSquareText />
+                {:else if tabId === 'chapters'}
+                  <ListOrdered />
+                {:else if tabId === 'annotations'}
+                  <MessageSquare />
+                {:else if tabId === 'search'}
+                  <Search />
+                {:else if tabId === 'metadata'}
+                  <Info />
+                {:else if tabId === 'collection'}
+                  <ListTree />
+                {/if}
+              </span>
+              <span class="av-workspace__tab-label">{tabLabel(tabId)}</span>
+              {#if tabId === 'annotations' && $panelAnnotations.length > 0}
+                <span class="av-workspace__count">{$panelAnnotations.length}</span>
               {/if}
-            </span>
-            <span class="av-workspace__tab-label">{tabLabel(tabId)}</span>
-            {#if tabId === 'annotations' && $panelAnnotations.length > 0}
-              <span class="av-workspace__count">{$panelAnnotations.length}</span>
+            </button>
+          {/each}
+        </div>
+        {#if showFullscreen}
+          <button
+            type="button"
+            class="av-workspace__fullscreen-btn"
+            aria-label={isFullscreen
+              ? $t('viewer.stage.controls.closeFullscreen')
+              : $t('viewer.stage.controls.enterFullscreen')}
+            title={isFullscreen
+              ? $t('viewer.stage.controls.closeFullscreen')
+              : $t('viewer.stage.controls.enterFullscreen')}
+            onclick={() => onfullscreentoggle?.()}
+          >
+            {#if isFullscreen}
+              <Shrink aria-hidden="true" />
+            {:else}
+              <Expand aria-hidden="true" />
             {/if}
+            <span>
+              {isFullscreen
+                ? $t('viewer.stage.controls.closeFullscreen')
+                : $t('viewer.stage.controls.fullscreen')}
+            </span>
           </button>
-        {/each}
+        {/if}
       </div>
 
       {#if activeTab !== null}
@@ -486,6 +539,7 @@
   }
 
   .av-workspace__stage {
+    position: relative;
     grid-area: stage;
     display: grid;
     grid-template-rows: minmax(0, 1fr) auto;
@@ -493,6 +547,10 @@
     min-height: 0;
     overflow: hidden;
     background: var(--viewer-stage);
+  }
+
+  .av-workspace:not(.av-workspace--audio) .av-workspace__stage {
+    background: #000;
   }
 
   .av-workspace--audio .av-workspace__stage {
@@ -646,35 +704,110 @@
     border-top: 1px solid var(--viewer-panel-border);
   }
 
-  .av-workspace__tabs {
+  .av-workspace__bar {
     display: flex;
     align-items: stretch;
-    gap: 2px;
+    gap: 6px;
+    min-width: 0;
     padding: 6px 12px 0;
-    overflow-x: auto;
-    scrollbar-width: none;
     border-bottom: 1px solid var(--viewer-panel-border);
     background: var(--viewer-panel);
   }
 
-  .av-workspace--stacked .av-workspace__side--collapsed .av-workspace__tabs,
+  .av-workspace__tabs {
+    display: flex;
+    align-items: stretch;
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 2px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .av-workspace__fullscreen-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    flex: 0 0 auto;
+    align-self: center;
+    margin-left: auto;
+    height: 30px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: var(--viewer-control-radius, 6px);
+    background: transparent;
+    color: var(--viewer-muted);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color 140ms ease, background-color 140ms ease;
+  }
+
+  .av-workspace__fullscreen-btn:hover {
+    color: var(--viewer-text);
+    background: var(--viewer-well-bg);
+  }
+
+  .av-workspace__fullscreen-btn :global(svg) {
+    width: 15px;
+    height: 15px;
+    flex: 0 0 auto;
+  }
+
+  .av-workspace__fullscreen-btn--floating {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 10;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 1px solid var(--viewer-panel-border);
+    background: var(--viewer-panel);
+    color: var(--viewer-text);
+  }
+
+  .av-workspace--stacked .av-workspace__side--collapsed .av-workspace__bar,
   .av-workspace--split.av-workspace--audio-compact
     .av-workspace__side--collapsed
-    .av-workspace__tabs {
+    .av-workspace__bar {
     padding: 4px 12px;
     border-bottom: 0;
   }
 
   /* Split collapsed rail: stack tab buttons cleanly down the right side. */
   .av-workspace--split.av-workspace--collapsed:not(.av-workspace--audio-compact)
+    .av-workspace__bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding: 10px;
+    border-bottom: 0;
+    overflow: hidden;
+  }
+
+  .av-workspace--split.av-workspace--collapsed:not(.av-workspace--audio-compact)
     .av-workspace__tabs {
     flex-direction: column;
     align-items: stretch;
     gap: 4px;
-    padding: 10px;
-    border-bottom: 0;
     overflow-x: hidden;
     overflow-y: auto;
+  }
+
+  .av-workspace--split.av-workspace--collapsed:not(.av-workspace--audio-compact)
+    .av-workspace__fullscreen-btn {
+    width: 100%;
+    height: auto;
+    margin-left: 0;
+    padding: 8px 10px;
+    justify-content: flex-start;
+    border: 1px solid var(--viewer-panel-border);
+    background: var(--viewer-well-bg);
+    color: var(--viewer-text);
   }
 
   .av-workspace__tabs::-webkit-scrollbar {
@@ -876,13 +1009,29 @@
       border-top: 1px solid var(--viewer-panel-border);
     }
 
+    .av-workspace--split.av-workspace--collapsed .av-workspace__bar {
+      flex-direction: row;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-bottom: 0;
+    }
+
     .av-workspace--split.av-workspace--collapsed .av-workspace__tabs {
       flex-direction: row;
       gap: 2px;
-      padding: 4px 12px;
-      border-bottom: 0;
       overflow-x: auto;
       overflow-y: hidden;
+    }
+
+    .av-workspace--split.av-workspace--collapsed .av-workspace__fullscreen-btn {
+      width: auto;
+      height: 30px;
+      margin-left: auto;
+      padding: 0 8px;
+      border: 0;
+      background: transparent;
+      color: var(--viewer-muted);
     }
 
     .av-workspace--split.av-workspace--collapsed .av-workspace__tab {
@@ -915,12 +1064,21 @@
       height: clamp(180px, min(calc(100cqw * 9 / 16), 44cqh), 320px);
     }
 
-    .av-workspace__tabs {
+    .av-workspace__bar {
       padding: 4px 8px 0;
     }
 
-    .av-workspace__side--collapsed .av-workspace__tabs {
+    .av-workspace__side--collapsed .av-workspace__bar {
       padding: 4px 8px;
+    }
+
+    .av-workspace__fullscreen-btn {
+      width: 30px;
+      padding: 0;
+    }
+
+    .av-workspace__fullscreen-btn span {
+      display: none;
     }
 
     .av-workspace__tab {

@@ -58,6 +58,7 @@
     }
     .player[data-kind='video'] {
       justify-content: center;
+      background: #000;
     }
     .player[data-kind='video'] .stage {
       display: flex;
@@ -66,6 +67,7 @@
       width: 100%;
       height: 100%;
       min-height: 0;
+      background: #000;
     }
     .player[data-kind='video'] .ramp {
       container-type: size;
@@ -73,6 +75,16 @@
       place-items: center;
       width: 100%;
       height: 100%;
+      min-height: 0;
+      background: #000;
+    }
+    .player[data-kind='video'] .ramp > * {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
+      min-width: 0;
       min-height: 0;
     }
     .player[data-kind='video'] .ramp .video-js,
@@ -82,6 +94,7 @@
       max-width: 100cqw;
       max-height: 100cqh;
       min-height: 0;
+      margin-inline: auto;
       padding-top: 0 !important;
       aspect-ratio: auto;
     }
@@ -324,6 +337,11 @@
 
   .av-renderer--audio mango-av-player {
     height: auto;
+  }
+
+  .av-renderer--video {
+    background: #000;
+    place-items: center;
   }
 
   .av-renderer--video mango-av-player {

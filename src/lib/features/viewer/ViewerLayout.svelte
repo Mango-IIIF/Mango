@@ -80,9 +80,12 @@
   let showHeaderBrand = $derived(normalisedConfig.header?.showBrand !== false);
   let showHeaderTitle = $derived(normalisedConfig.header?.showTitle !== false);
   let showHeaderFullscreen = $derived(normalisedConfig.header?.showFullscreen !== false);
-  let hasTopRow = $derived(
-    showHeaderBar &&
-      (showHeaderBrand || showHeaderTitle || showHeaderFullscreen || $pluginSlots.top.length > 0),
+  let hasHeaderContent = $derived(
+    showHeaderBrand || showHeaderTitle || $pluginSlots.top.length > 0,
+  );
+  let hasTopRow = $derived(showHeaderBar && hasHeaderContent);
+  let inlineFullscreen = $derived(
+    showHeaderBar && !hasHeaderContent && showHeaderFullscreen,
   );
   let avLayout = $derived(normalisedConfig.av?.layout ?? 'sidebar');
   let useAVLayout = $derived(
@@ -160,7 +163,7 @@
   $effect(()=>{if(canvasIndex!==undefined&&canvasIndex!==get(selectedCanvasIndex))controller.setCanvasByIndex(canvasIndex);});
   $effect(()=>{const current=$selectedCanvasIndex;if(current!==lastCanvasIndex){lastCanvasIndex=current;oncanvaschange?.({canvasIndex:current});}});
   $effect(()=>{const collection=$collectionEntry;if(!collection?.json||manifestId!==collection.id)return;const first=findFirstManifestId(collection.json);if(first)manifestId=first;});
-  $effect(()=>{if(!viewerRoot)return;const update=(entries?:ResizeObserverEntry[])=>{const entryWidth=entries?.[0]?.contentBoxSize?.[0]?.inlineSize;const width=typeof entryWidth==='number'&&entryWidth>0?entryWidth:(viewerRoot?.clientWidth??0);if(width>0){narrow=width<=1024;mobile=width<=768;return;}if(typeof window.matchMedia==='function'){narrow=window.matchMedia('(max-width: 1024px)').matches;mobile=window.matchMedia('(max-width: 768px)').matches;}};update();if(typeof ResizeObserver==='undefined')return;const observer=new ResizeObserver(update);observer.observe(viewerRoot);return()=>observer.disconnect();});
+  $effect(()=>{if(!viewerRoot)return;const update=(entries?:ResizeObserverEntry[])=>{const entryWidth=entries?.[0]?.contentBoxSize?.[0]?.inlineSize;const width=typeof entryWidth==='number'&&entryWidth>0?entryWidth:(viewerRoot?.clientWidth??0);if(width>0){narrow=width<=1024;mobile=width<=768;return;}if(typeof window.matchMedia==='function'){narrow=window.matchMedia('(max-width: 1024px)').matches;mobile=window.matchMedia('(max-width: 768px)').matches;}};update();if(typeof ResizeObserver==='undefined')return;let frame=0;const observer=new ResizeObserver((entries)=>{if(frame)cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{frame=0;update(entries);});});observer.observe(viewerRoot);return()=>{if(frame)cancelAnimationFrame(frame);observer.disconnect();};});
   $effect(()=>{if(!viewerRoot||typeof getComputedStyle!=='function')return;const rootNode=viewerRoot.getRootNode();const host=rootNode instanceof ShadowRoot?rootNode.host:null;const target=host instanceof HTMLElement?host:viewerRoot;const check=()=>{hostRequestsAutoHeight=getComputedStyle(target).getPropertyValue('--mango-viewer-height').trim().toLowerCase()==='auto';};check();if(!host||typeof MutationObserver==='undefined')return;const observer=new MutationObserver(check);observer.observe(host,{attributes:true,attributeFilter:['style','class']});return()=>observer.disconnect();});
   $effect(()=>{if(!viewerRoot)return;const rootNode=viewerRoot.getRootNode();const host=rootNode instanceof ShadowRoot?rootNode.host:null;if(!(host instanceof HTMLElement))return;if(autoHeightAudio)host.setAttribute('data-av-auto-height','');else host.removeAttribute('data-av-auto-height');return()=>host.removeAttribute('data-av-auto-height');});
   onMount(()=>fullscreenController.attach()); onDestroy(()=>controller.destroy());
@@ -173,6 +176,9 @@
       layout={avLayout === 'stacked' ? 'stacked' : 'split'}
       autoHeight={autoHeightAudio}
       maxPanelHeight={normalisedConfig.av?.maxPanelHeight}
+      showFullscreen={inlineFullscreen}
+      {isFullscreen}
+      onfullscreentoggle={()=>fullscreenController.toggle()}
       oncollectionSelect={handleCollectionSelect}
       oncanvasSelect={(d)=>requestCanvas(d.index)}
     >
@@ -189,6 +195,7 @@
     {/if}
     {#if showManifestManager}<div class="viewer__manifest-overlay"><ManifestManager {workspace} onclose={()=>showManifestManager=false} onsingleload={(id)=>setManifest(id)}/></div>{/if}
     <main class="stage stage--viewer" class:stage--joined-sidebar-left={chrome&&normalisedConfig.sidebar?.enabled!==false&&!sidebarCollapsed&&!$leftVisible&&normalisedConfig.sidebar?.position!=='right'} class:stage--joined-sidebar-right={chrome&&normalisedConfig.sidebar?.enabled!==false&&!sidebarCollapsed&&!$leftVisible&&normalisedConfig.sidebar?.position==='right'} aria-label={$t('viewer.stage.label')}>
+      {#if inlineFullscreen}<button class="viewer__fullscreen-btn viewer__fullscreen-btn--floating" type="button" onclick={()=>fullscreenController.toggle()} aria-label={isFullscreen?$t('viewer.stage.controls.closeFullscreen'):$t('viewer.stage.controls.enterFullscreen')} title={isFullscreen?$t('viewer.stage.controls.closeFullscreen'):$t('viewer.stage.controls.enterFullscreen')}>{#if isFullscreen}<Shrink aria-hidden="true"/>{:else}<Expand aria-hidden="true"/>{/if}</button>{/if}
       {#if settingsLayout==='1x1'}
       <div class="stage__primary stage__viewer-frame">
       {#if $layoutMode==='gallery'}<StageGalleryView canvases={$canvases} thumbnails={$canvasThumbnails} selectedCanvasIndex={$selectedCanvasIndex} onselect={(d)=>{if(onbeforecanvaschange?.({canvasIndex:d.index})===false)return;controller.setCanvasByIndex(d.index);controller.setLayoutMode('single');}}/>
@@ -272,6 +279,14 @@
     border-color: transparent;
     background: transparent;
     font-size: 12px;
+  }
+
+  .viewer__fullscreen-btn--floating {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 15;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
   }
 
   .viewer__fullscreen-btn :global(svg) {
@@ -605,14 +620,18 @@
   .viewer__grid--mobile :global(.panel-stack--left) {
     position: absolute;
     z-index: 20;
-    inset: 0 0 57px;
+    inset: auto 0 57px 0;
     height: auto;
+    max-height: min(55%, calc(100% - 140px));
     width: 100%;
     max-width: none;
+    border-radius: var(--viewer-chrome-radius) var(--viewer-chrome-radius) 0 0;
+    border-top: 1px solid var(--viewer-panel-border);
+    box-shadow: 0 -10px 28px rgba(0, 0, 0, 0.22);
   }
 
   @container mango-viewer (width <= 768px) {
-    .viewer {
+    .viewer:not(.viewer--no-header):not(.viewer--headless) {
       gap: 10px;
       padding-top: 12px;
     }
@@ -670,7 +689,10 @@
     .viewer__grid--mobile :global(.panel-stack--left) {
       inset: 0 0 0 57px;
       height: 100%;
+      max-height: none;
       width: min(360px, calc(100% - 57px));
+      border-radius: 0;
+      box-shadow: 12px 0 32px rgba(0, 0, 0, 0.35);
     }
   }
 </style>

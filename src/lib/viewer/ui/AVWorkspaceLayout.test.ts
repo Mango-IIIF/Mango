@@ -23,6 +23,9 @@ const renderWorkspace = ({
   layout = 'stacked',
   autoHeight = false,
   maxPanelHeight,
+  showFullscreen = false,
+  isFullscreen = false,
+  onfullscreentoggle,
 }: {
   config?: ViewerConfig;
   mediaType?: 'audio' | 'video';
@@ -33,6 +36,9 @@ const renderWorkspace = ({
   layout?: 'split' | 'stacked';
   autoHeight?: boolean;
   maxPanelHeight?: string | number;
+  showFullscreen?: boolean;
+  isFullscreen?: boolean;
+  onfullscreentoggle?: () => void;
 } = {}) => {
   const target = document.createElement('div');
   document.body.appendChild(target);
@@ -84,7 +90,7 @@ const renderWorkspace = ({
     mount(AVWorkspaceLayout, {
       target,
       context,
-      props: { layout, autoHeight, maxPanelHeight },
+      props: { layout, autoHeight, maxPanelHeight, showFullscreen, isFullscreen, onfullscreentoggle },
     }),
   );
   return target;
@@ -134,5 +140,22 @@ describe('AVWorkspaceLayout tabs and sizing', () => {
     const root = target.querySelector('.av-workspace') as HTMLElement;
     expect(root.classList.contains('av-workspace--auto-height')).toBe(true);
     expect(root.style.getPropertyValue('--mango-av-max-panel-height')).toBe('360px');
+  });
+
+  it('renders an inline fullscreen toggle beside the tabs when requested without a header', () => {
+    let toggled = 0;
+    const target = renderWorkspace({
+      mediaType: 'video',
+      layout: 'stacked',
+      showFullscreen: true,
+      onfullscreentoggle: () => {
+        toggled += 1;
+      },
+    });
+    const btn = target.querySelector('.av-workspace__bar .av-workspace__fullscreen-btn') as HTMLButtonElement | null;
+    expect(btn).toBeTruthy();
+    expect(target.querySelector('[role="tablist"] .av-workspace__fullscreen-btn')).toBeNull();
+    btn!.click();
+    expect(toggled).toBe(1);
   });
 });

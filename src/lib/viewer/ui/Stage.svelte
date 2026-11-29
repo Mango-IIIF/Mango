@@ -328,17 +328,26 @@
   });
   $effect(() => {
     if (!mediaBounds || typeof ResizeObserver === 'undefined') return;
-    stageWidth = mediaBounds.clientWidth;
-    stageHeight = mediaBounds.clientHeight;
-    onstageresize?.({ width: stageWidth, height: stageHeight });
-    const observer = new ResizeObserver(() => {
+    const notifyResize = () => {
       if (!mediaBounds) return;
       stageWidth = mediaBounds.clientWidth;
       stageHeight = mediaBounds.clientHeight;
       onstageresize?.({ width: stageWidth, height: stageHeight });
+    };
+    notifyResize();
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      if (frame) cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        notifyResize();
+      });
     });
     observer.observe(mediaBounds);
-    return () => observer.disconnect();
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
   });
 </script>
 
