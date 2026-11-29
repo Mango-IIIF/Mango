@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0"
+    />
+    <title>Mango IIIF Viewer — Audio &amp; Video Demo</title>
+    <link rel="stylesheet" href="demo.css" />
+    <style>
+      .av-demo-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .av-demo-controls {
+        display: grid;
+        gap: 12px;
+        padding: 12px 16px;
+        border-radius: 16px;
+        background: var(--panel);
+        box-shadow: inset 0 0 0 1px rgba(43, 37, 32, 0.08);
+      }
+
+      .av-demo-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: 12px 18px;
+      }
+
+      .av-demo-row--toggles {
+        align-items: center;
+        padding-top: 10px;
+        border-top: 1px solid rgba(43, 37, 32, 0.08);
+      }
+
+      .av-demo-group {
+        display: grid;
+        gap: 5px;
+      }
+
+      .av-demo-group__label {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.14em;
+        color: var(--ink-muted);
+      }
+
+      .av-demo-buttons {
+        display: inline-flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      .av-demo-btn {
+        border: 1px solid rgba(43, 37, 32, 0.16);
+        border-radius: 10px;
+        padding: 7px 12px;
+        background: rgba(255, 255, 255, 0.85);
+        color: var(--ink);
+        font: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      .av-demo-btn:hover {
+        background: #ffffff;
+      }
+
+      .av-demo-btn[aria-pressed='true'] {
+        border-color: var(--demo-accent);
+        background: var(--demo-accent);
+        color: #fffaf6;
+      }
+
+      .av-demo-select {
+        height: 34px;
+        padding: 0 10px;
+        border: 1px solid rgba(43, 37, 32, 0.16);
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.9);
+        color: var(--ink);
+        font: inherit;
+        font-size: 13px;
+      }
+
+      .av-demo-toggles {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 14px;
+      }
+
+      .av-demo-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 13px;
+        color: var(--ink);
+        cursor: pointer;
+        user-select: none;
+      }
+
+      .av-demo-toggle input {
+        margin: 0;
+        accent-color: var(--demo-accent);
+      }
+
+      .av-demo-viewer {
+        display: block;
+        width: 100%;
+        height: min(74vh, 720px);
+        min-height: 480px;
+        --mango-viewer-height: min(74vh, 720px);
+      }
+
+      .av-demo-viewer--stacked {
+        height: min(82vh, 840px);
+        min-height: 560px;
+        --mango-viewer-height: min(82vh, 840px);
+      }
+
+      .av-demo-meta {
+        display: grid;
+        gap: 8px;
+        padding: 14px 16px;
+        border-radius: 14px;
+        background: var(--panel);
+        box-shadow: inset 0 0 0 1px rgba(43, 37, 32, 0.08);
+      }
+
+      .av-demo-meta pre {
+        margin: 0;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.85);
+        font-size: 12px;
+        overflow-x: auto;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page page--viewer">
+      <header class="av-demo-header">
+        <div class="hero">
+          <div class="hero__title">Mango Audio &amp; Video</div>
+          <p class="hero__subtitle">
+            Preview Mango's read-only audio and video layouts (<code>split</code>,
+            <code>stacked</code>, and classic <code>sidebar</code>) with the
+            Lychee-PHP People's Collection Wales video and audio manifests.
+          </p>
+        </div>
+        <a class="viewer-actions__link" href="index.html">Back to viewer</a>
+      </header>
+
+      <section class="viewer-shell" style="gap: 14px;">
+        <div class="av-demo-controls" role="region" aria-label="Demo options">
+          <div class="av-demo-row">
+            <div class="av-demo-group">
+              <span class="av-demo-group__label">Recording (Lychee-PHP)</span>
+              <div class="av-demo-buttons" data-recording-buttons>
+                <button type="button" class="av-demo-btn" data-recording="video" aria-pressed="true">
+                  Video — Danny Frisby (574604)
+                </button>
+                <button type="button" class="av-demo-btn" data-recording="audio" aria-pressed="false">
+                  Audio — Margaret Young (550555)
+                </button>
+              </div>
+            </div>
+
+            <div class="av-demo-group">
+              <span class="av-demo-group__label">AV Layout (av.layout)</span>
+              <div class="av-demo-buttons" data-layout-buttons>
+                <button type="button" class="av-demo-btn" data-layout="split" aria-pressed="true">
+                  Split
+                </button>
+                <button type="button" class="av-demo-btn" data-layout="stacked" aria-pressed="false">
+                  Stacked
+                </button>
+                <button type="button" class="av-demo-btn" data-layout="sidebar" aria-pressed="false">
+                  Sidebar
+                </button>
+              </div>
+            </div>
+
+            <div class="av-demo-group">
+              <label class="av-demo-group__label" for="av-theme">Theme</label>
+              <select id="av-theme" class="av-demo-select" data-theme-select>
+                <option value="light" selected>Light</option>
+                <option value="dark">Dark</option>
+                <option value="sepia">Sepia</option>
+                <option value="midnight">Midnight</option>
+              </select>
+            </div>
+
+            <div class="av-demo-group">
+              <label class="av-demo-group__label" for="av-lang">Language</label>
+              <select id="av-lang" class="av-demo-select" data-lang-select>
+                <option value="en" selected>English (en)</option>
+                <option value="cy">Cymraeg (cy)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="av-demo-row av-demo-row--toggles">
+            <div class="av-demo-group">
+              <span class="av-demo-group__label">Top bar</span>
+              <div class="av-demo-toggles">
+                <label class="av-demo-toggle">
+                  <input type="checkbox" data-toggle="showBrand" checked />
+                  <span>Mango symbol</span>
+                </label>
+                <label class="av-demo-toggle">
+                  <input type="checkbox" data-toggle="showTitle" checked />
+                  <span>Manifest title</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="av-demo-group">
+              <span class="av-demo-group__label">AV panels</span>
+              <div class="av-demo-toggles">
+                <label class="av-demo-toggle">
+                  <input type="checkbox" data-toggle="panelTranscript" checked />
+                  <span>Transcript</span>
+                </label>
+                <label class="av-demo-toggle">
+                  <input type="checkbox" data-toggle="panelChapters" checked />
+                  <span>Chapters</span>
+                </label>
+                <label class="av-demo-toggle">
+                  <input type="checkbox" data-toggle="panelAnnotations" checked />
+                  <span>Annotations</span>
+                </label>
+                <label class="av-demo-toggle">
+                  <input type="checkbox" data-toggle="panelMetadata" checked />
+                  <span>Metadata</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="av-demo-group">
+              <span class="av-demo-group__label">Audio</span>
+              <div class="av-demo-toggles">
+                <label class="av-demo-toggle">
+                  <input type="checkbox" data-toggle="showAudioArtwork" checked />
+                  <span>Show audio artwork</span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <mango-viewer
+          class="av-demo-viewer"
+          mode="viewer"
+          data-av-viewer
+        ></mango-viewer>
+
+        <div class="av-demo-meta">
+          <span class="av-demo-group__label">Active &lt;mango-viewer&gt; config</span>
+          <pre data-config-preview></pre>
+        </div>
+      </section>
+    </div>
+
+    <script type="module" src="dist/mango-viewer-element.js"></script>
+    <script>
+      const recordings = {
+        video: new URL('iiif-pcw-574604/manifest.json', window.location.href).href,
+        audio: new URL('iiif-pcw-550555/manifest.json', window.location.href).href,
+      };
+
+      const params = new URLSearchParams(window.location.search);
+      const customManifest =
+        params.get('manifest') || params.get('iiif-content') || '';
+
+      const readBool = (key, fallback = true) => {
+        const raw = params.get(key);
+        if (raw === '0' || raw === 'false') return false;
+        if (raw === '1' || raw === 'true') return true;
+        return fallback;
+      };
+
+      const state = {
+        recording: params.get('item') === 'audio' ? 'audio' : 'video',
+        layout: ['split', 'stacked', 'sidebar'].includes(params.get('layout'))
+          ? params.get('layout')
+          : 'split',
+        theme: ['light', 'dark', 'sepia', 'midnight'].includes(params.get('theme'))
+          ? params.get('theme')
+          : 'light',
+        language: ['en', 'cy'].includes(params.get('lang')) ? params.get('lang') : 'en',
+        manifest: customManifest,
+        showBrand: readBool('brand', true),
+        showTitle: readBool('title', true),
+        panelTranscript: readBool('transcript', true),
+        panelChapters: readBool('chapters', true),
+        panelAnnotations: readBool('annotations', true),
+        panelMetadata: readBool('metadata', true),
+        showAudioArtwork: readBool('artwork', true),
+      };
+
+      const viewer = document.querySelector('[data-av-viewer]');
+      const recordingButtons = document.querySelectorAll('[data-recording]');
+      const layoutButtons = document.querySelectorAll('[data-layout]');
+      const themeSelect = document.querySelector('[data-theme-select]');
+      const langSelect = document.querySelector('[data-lang-select]');
+      const toggleInputs = document.querySelectorAll('[data-toggle]');
+      const configPreview = document.querySelector('[data-config-preview]');
+
+      function syncUrl() {
+        const url = new URL(window.location.href);
+        url.searchParams.set('item', state.recording);
+        url.searchParams.set('layout', state.layout);
+        url.searchParams.set('theme', state.theme);
+        url.searchParams.set('lang', state.language);
+        const flagMap = [
+          ['brand', state.showBrand],
+          ['title', state.showTitle],
+          ['transcript', state.panelTranscript],
+          ['chapters', state.panelChapters],
+          ['annotations', state.panelAnnotations],
+          ['metadata', state.panelMetadata],
+          ['artwork', state.showAudioArtwork],
+        ];
+        for (const [key, value] of flagMap) {
+          if (value) url.searchParams.delete(key);
+          else url.searchParams.set(key, '0');
+        }
+        if (state.manifest) url.searchParams.set('manifest', state.manifest);
+        else url.searchParams.delete('manifest');
+        window.history.replaceState({}, '', url);
+      }
+
+      function apply() {
+        const manifestUrl = state.manifest || recordings[state.recording];
+        const header = {};
+        if (!state.showBrand) header.showBrand = false;
+        if (!state.showTitle) header.showTitle = false;
+
+        const panels = {};
+        if (!state.panelTranscript) panels.transcript = false;
+        if (!state.panelChapters) panels.chapters = false;
+        if (!state.panelAnnotations) panels.annotations = false;
+        if (!state.panelMetadata) panels.metadata = false;
+
+        const av = {
+          layout: state.layout,
+        };
+        if (Object.keys(panels).length > 0) av.panels = panels;
+        if (!state.showAudioArtwork) av.showAudioArtwork = false;
+
+        const config = {
+          theme: state.theme,
+          language: state.language,
+          ...(Object.keys(header).length > 0 ? { header } : {}),
+          av,
+        };
+
+        viewer.classList.toggle('av-demo-viewer--stacked', state.layout === 'stacked');
+        viewer.setAttribute('config', JSON.stringify(config));
+        if (viewer.getAttribute('manifest-id') !== manifestUrl) {
+          viewer.setAttribute('manifest-id', manifestUrl);
+        }
+
+        recordingButtons.forEach((button) => {
+          button.setAttribute(
+            'aria-pressed',
+            String(!state.manifest && button.dataset.recording === state.recording),
+          );
+        });
+        layoutButtons.forEach((button) => {
+          button.setAttribute('aria-pressed', String(button.dataset.layout === state.layout));
+        });
+        toggleInputs.forEach((input) => {
+          input.checked = Boolean(state[input.dataset.toggle]);
+        });
+        themeSelect.value = state.theme;
+        langSelect.value = state.language;
+        configPreview.textContent = JSON.stringify(
+          { 'manifest-id': manifestUrl, config },
+          null,
+          2,
+        );
+        syncUrl();
+      }
+
+      recordingButtons.forEach((button) => {
+        button.addEventListener('click', () => {
+          state.manifest = '';
+          state.recording = button.dataset.recording;
+          apply();
+        });
+      });
+
+      layoutButtons.forEach((button) => {
+        button.addEventListener('click', () => {
+          state.layout = button.dataset.layout;
+          apply();
+        });
+      });
+
+      toggleInputs.forEach((input) => {
+        input.addEventListener('change', () => {
+          state[input.dataset.toggle] = input.checked;
+          apply();
+        });
+      });
+
+      themeSelect.addEventListener('change', () => {
+        state.theme = themeSelect.value;
+        apply();
+      });
+
+      langSelect.addEventListener('change', () => {
+        state.language = langSelect.value;
+        apply();
+      });
+
+      apply();
+    </script>
+  </body>
+</html>

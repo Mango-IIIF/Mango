@@ -135,6 +135,7 @@
     osdConfig={viewerConfig.osdConfig}
     legacyOsdConfig={viewerConfig.osd}
     modelConfig={viewerConfig.modelConfig}
+    avConfig={viewerConfig.av}
     initialPage={viewerConfig.pdf?.page}
     onviewboxchange={onviewboxchange}
     onviewBoxChange={onviewboxchange}

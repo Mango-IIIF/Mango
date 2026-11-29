@@ -1,0 +1,215 @@
+{
+  "@context": "http://iiif.io/api/presentation/3/context.json",
+  "id": "http://localhost:5173/iiif-pcw-550555/annotations.json",
+  "type": "AnnotationPage",
+  "label": {
+    "en": [
+      "Suggested annotations (unreviewed)"
+    ]
+  },
+  "items": [
+    {
+      "id": "urn:uuid:0a50c486-3270-417f-9eb0-c260840a0605",
+      "type": "Annotation",
+      "motivation": "tagging",
+      "generator": { "type": "Software", "name": "RAMP prototype: machine-generated or suggested draft, unreviewed" },
+      "body": [
+        { "type": "TextualBody", "value": "Margaret Young", "language": "en", "format": "text/plain", "purpose": "tagging" },
+        { "type": "TextualBody", "value": "Person", "purpose": "classifying", "format": "text/plain" }
+      ],
+      "target": "http://localhost:5173/iiif-pcw-550555/canvas/audio#t=0,3282.385"
+    },
+    {
+      "id": "urn:uuid:2a8b7430-1937-4e3a-8dcc-d3a8674dccf8",
+      "type": "Annotation",
+      "motivation": "tagging",
+      "generator": { "type": "Software", "name": "RAMP prototype: machine-generated or suggested draft, unreviewed" },
+      "body": [
+        { "type": "TextualBody", "value": "Wages and targets", "language": "en", "format": "text/plain", "purpose": "tagging" },
+        { "type": "TextualBody", "value": "Concept", "purpose": "classifying", "format": "text/plain" }
+      ],
+      "target": "http://localhost:5173/iiif-pcw-550555/canvas/audio#t=422,565"
+    },
+    {
+      "id": "urn:uuid:94d9a3e8-f0f8-4f51-a861-d920539ffb25",
+      "type": "Annotation",
+      "motivation": "tagging",
+      "generator": { "type": "Software", "name": "RAMP prototype: machine-generated or suggested draft, unreviewed" },
+      "body": [
+        { "type": "TextualBody", "value": "Working conditions", "language": "en", "format": "text/plain", "purpose": "tagging" },
+        { "type": "TextualBody", "value": "Concept", "purpose": "classifying", "format": "text/plain" }
+      ],
+      "target": "http://localhost:5173/iiif-pcw-550555/canvas/audio#t=1141,1427"
+    },
+    {
+      "id": "urn:uuid:f25de648-db73-43e1-88f2-91649325a298",
+      "type": "Annotation",
+      "motivation": "tagging",
+      "generator": { "type": "Software", "name": "RAMP prototype: machine-generated or suggested draft, unreviewed" },
+      "body": [
+        { "type": "TextualBody", "value": "Workplace friendship", "language": "en", "format": "text/plain", "purpose": "tagging" },
+        { "type": "TextualBody", "value": "Concept", "purpose": "classifying", "format": "text/plain" }
+      ],
+      "target": "http://localhost:5173/iiif-pcw-550555/canvas/audio#t=2517,2778"
+    },
+    {
+      "id": "urn:uuid:88b7db19-e5ad-46f1-84cb-6fad36191f9e",
+      "type": "Annotation",
+      "motivation": "linking",
+      "generator": { "type": "Software", "name": "RAMP prototype: machine-generated or suggested draft, unreviewed" },
+      "body": [
+        { "type": "TextualBody", "value": "Original timestamped interview notes", "language": "en", "format": "text/plain", "purpose": "tagging" },
+        { "type": "TextualBody", "value": "Collection item", "purpose": "classifying", "format": "text/plain" },
+        { "id": "https://www.lleisiaumenywodffatri.cymru/uploads/VSW065.2.pdf", "type": "Text", "format": "text/html", "label": { "en": ["Original timestamped interview notes"] } }
+      ],
+      "target": "http://localhost:5173/iiif-pcw-550555/canvas/audio#t=0,3282.385"
+    },
+    {
+      "id": "urn:uuid:4c9f1515-2ac6-43c1-b37f-d1bf2a959374",
+      "type": "Annotation",
+      "motivation": "tagging",
+      "generator": { "type": "Software", "name": "RAMP prototype: machine-generated or suggested draft, unreviewed" },
+      "body": [
+        { "type": "TextualBody", "value": "Corgi Hosiery", "language": "en", "format": "text/plain", "purpose": "tagging" },
+        { "type": "TextualBody", "value": "Concept", "purpose": "classifying", "format": "text/plain" }
+      ],
+      "target": "http://localhost:5173/iiif-pcw-550555/canvas/audio#t=0,3282.385"
+    },
+    {
+      "id": "urn:uuid:fc660815-cdd5-4dd8-92a4-09fa9ab8df24",
+      "type": "Annotation",
+      "motivation": "tagging",
+      "generator": { "type": "Software", "name": "RAMP prototype: machine-generated or suggested draft, unreviewed" },
+      "body": [
+        { "type": "TextualBody", "value": "Trade unions", "language": "en", "format": "text/plain", "purpose": "tagging" },
+        { "type": "TextualBody", "value": "Concept", "purpose": "classifying", "format": "text/plain" }
+      ],
+      "target": "http://localhost:5173/iiif-pcw-550555/canvas/audio#t=565,800"
+    },
+    {
+      "id": "urn:uuid:a390331a-9ad4-4627-9bd3-ce771bc55c31",
+      "type": "Annotation",
+      "motivation": "tagging",
+      "generator": { "type": "Software", "name": "RAMP prototype: machine-generated or suggested draft, unreviewed" },
+      "body": [
+        { "type": "TextualBody", "value": "Workplace safety", "language": "en", "format": "text/plain", "purpose": "tagging" },
+        { "type": "TextualBody", "value": "Concept", "purpose": "classifying", "format": "text/plain" }
+      ],
+      "target": "http://localhost:5173/iiif-pcw-550555/canvas/audio#t=1427,1640"
+    },
+    {
+      "id": "urn:uuid:10454770-397d-47bb-a327-9dcf726aaa75",
+      "type": "Annotation",
+      "motivation": "tagging",
+      "generator": { "type": "Software", "name": "RAMP prototype: machine-generated or suggested draft, unreviewed" },
+      "body": [
+        { "type": "TextualBody", "value": "Retirement customs", "language": "en", "format": "text/plain", "purpose": "tagging" },
+        { "type": "TextualBody", "value": "Concept", "purpose": "classifying", "format": "text/plain" }
+      ],
+      "target": "http://localhost:5173/iiif-pcw-550555/canvas/audio#t=2778,3025"
+    },
+    {
+      "id": "urn:uuid:5e374330-c9ef-4438-b56e-a7f8ab975181",
+      "type": "Annotation",
+      "motivation": "linking",
+      "generator": { "type": "Software", "name": "RAMP prototype: machine-generated or suggested draft, unreviewed" },
+      "body": [
+        { "type": "TextualBody", "value": "Original interview on PCW", "language": "en", "format": "text/plain", "purpose": "tagging" },
+        { "type": "TextualBody", "value": "Collection item", "purpose": "classifying", "format": "text/plain" },
+        { "id": "https://www.peoplescollection.wales/items/550555", "type": "Text", "format": "text/html", "label": { "en": ["Original interview on PCW"] } }
+      ],
+      "target": "http://localhost:5173/iiif-pcw-550555/canvas/audio#t=0,3282.385"
+    },
+    {
+      "id": "urn:uuid:95bf69f5-e548-410b-9dd9-b63f4ddf05ad",
+      "type": "Annotation",
+      "motivation": "tagging",
+      "generator": { "type": "Software", "name": "RAMP prototype: machine-generated or suggested draft, unreviewed" },
+      "body": [
+        { "type": "TextualBody", "value": "Ammanford / Rhydaman", "language": "en", "format": "text/plain", "purpose": "tagging" },
+        { "type": "TextualBody", "value": "Place", "purpose": "classifying", "format": "text/plain" },
+        { "id": "https://www.wikidata.org/wiki/Q2472406", "type": "Text", "format": "text/html", "label": { "en": ["Ammanford / Rhydaman"] } }
+      ],
+      "target": "http://localhost:5173/iiif-pcw-550555/canvas/audio#t=0,3282.385"
+    },
+    {
+      "id": "urn:uuid:4d3d4b2f-f6aa-45d0-acd7-f29a8c6575f5",
+      "type": "Annotation",
+      "motivation": "tagging",
+      "generator": { "type": "Software", "name": "RAMP prototype: machine-generated or suggested draft, unreviewed" },
+      "body": [
+        { "type": "TextualBody", "value": "Knitwear", "language": "en", "format": "text/plain", "purpose": "tagging" },
+        { "type": "TextualBody", "value": "Concept", "purpose": "classifying", "format": "text/plain" },
+        { "id": "https://www.wikidata.org/wiki/Q20825828", "type": "Text", "format": "text/html", "label": { "en": ["Knitwear"] } }
+      ],
+      "target": "http://localhost:5173/iiif-pcw-550555/canvas/audio#t=800,990"
+    },
+    {
+      "id": "urn:uuid:f4aeb793-0546-4fab-8e3d-b72d8ca4bf43",
+      "type": "Annotation",
+      "motivation": "tagging",
+      "generator": { "type": "Software", "name": "RAMP prototype: machine-generated or suggested draft, unreviewed" },
+      "body": [
+        { "type": "TextualBody", "value": "Home working", "language": "en", "format": "text/plain", "purpose": "tagging" },
+        { "type": "TextualBody", "value": "Concept", "purpose": "classifying", "format": "text/plain" }
+      ],
+      "target": "http://localhost:5173/iiif-pcw-550555/canvas/audio#t=1640,2030"
+    },
+    {
+      "id": "urn:uuid:27f86fab-2514-4a76-9bab-a1d4233ee712",
+      "type": "Annotation",
+      "motivation": "tagging",
+      "generator": { "type": "Software", "name": "RAMP prototype: machine-generated or suggested draft, unreviewed" },
+      "body": [
+        { "type": "TextualBody", "value": "Hand repairs", "language": "en", "format": "text/plain", "purpose": "tagging" },
+        { "type": "TextualBody", "value": "Concept", "purpose": "classifying", "format": "text/plain" }
+      ],
+      "target": "http://localhost:5173/iiif-pcw-550555/canvas/audio#t=3025,3282.385"
+    },
+    {
+      "id": "urn:uuid:bec570b8-50a6-4a12-9546-c876be6ef662",
+      "type": "Annotation",
+      "motivation": "tagging",
+      "generator": { "type": "Software", "name": "RAMP prototype: machine-generated or suggested draft, unreviewed" },
+      "body": [
+        { "type": "TextualBody", "value": "Hosiery production", "language": "en", "format": "text/plain", "purpose": "tagging" },
+        { "type": "TextualBody", "value": "Concept", "purpose": "classifying", "format": "text/plain" }
+      ],
+      "target": "http://localhost:5173/iiif-pcw-550555/canvas/audio#t=190,422"
+    },
+    {
+      "id": "urn:uuid:8f83dc43-f66b-49ba-ae95-8b0465a84389",
+      "type": "Annotation",
+      "motivation": "tagging",
+      "generator": { "type": "Software", "name": "RAMP prototype: machine-generated or suggested draft, unreviewed" },
+      "body": [
+        { "type": "TextualBody", "value": "Birthday customs", "language": "en", "format": "text/plain", "purpose": "tagging" },
+        { "type": "TextualBody", "value": "Concept", "purpose": "classifying", "format": "text/plain" }
+      ],
+      "target": "http://localhost:5173/iiif-pcw-550555/canvas/audio#t=990,1141"
+    },
+    {
+      "id": "urn:uuid:884e7c20-43aa-4cd4-898f-f5d3ef3e8d20",
+      "type": "Annotation",
+      "motivation": "tagging",
+      "generator": { "type": "Software", "name": "RAMP prototype: machine-generated or suggested draft, unreviewed" },
+      "body": [
+        { "type": "TextualBody", "value": "Factory outings", "language": "en", "format": "text/plain", "purpose": "tagging" },
+        { "type": "TextualBody", "value": "Concept", "purpose": "classifying", "format": "text/plain" }
+      ],
+      "target": "http://localhost:5173/iiif-pcw-550555/canvas/audio#t=2030,2260"
+    },
+    {
+      "id": "urn:uuid:d9355460-d3a8-4615-8b68-7ffb16623333",
+      "type": "Annotation",
+      "motivation": "linking",
+      "generator": { "type": "Software", "name": "RAMP prototype: machine-generated or suggested draft, unreviewed" },
+      "body": [
+        { "type": "TextualBody", "value": "Corgi factory photograph, 1950s", "language": "en", "format": "text/plain", "purpose": "tagging" },
+        { "type": "TextualBody", "value": "Collection item", "purpose": "classifying", "format": "text/plain" },
+        { "id": "https://www.peoplescollection.wales/items/550561", "type": "Text", "format": "text/html", "label": { "en": ["Corgi factory photograph, 1950s"] } }
+      ],
+      "target": "http://localhost:5173/iiif-pcw-550555/canvas/audio#t=0,3282.385"
+    }
+  ]
+}

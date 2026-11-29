@@ -15,6 +15,7 @@
   import ViewerHeader from '../../viewer/ui/ViewerHeader.svelte';
   import ViewerDock from '../../viewer/ui/ViewerDock.svelte';
   import LeftPanelStack from '../../viewer/ui/LeftPanelStack.svelte';
+  import AVWorkspaceLayout from '../../viewer/ui/AVWorkspaceLayout.svelte';
   import Stage from '../../viewer/ui/Stage.svelte';
   import StageGalleryView from '../../viewer/ui/StageGalleryView.svelte';
   import StageToolbar from '../../viewer/ui/StageToolbar.svelte';
@@ -71,7 +72,27 @@
   let mobile=$state(false);
   let showManifestManager=$state(false);
   let canZoom=$state(false), viewerRoot:HTMLElement|null=$state(null), isFullscreen=$state(false), lastCanvasIndex=get(selectedCanvasIndex);
+  let showHeaderBar = $derived(
+    chrome &&
+      normalisedConfig.showHeader !== false &&
+      normalisedConfig.header?.visible !== false,
+  );
+  let showHeaderBrand = $derived(normalisedConfig.header?.showBrand !== false);
+  let showHeaderTitle = $derived(normalisedConfig.header?.showTitle !== false);
+  let showHeaderFullscreen = $derived(normalisedConfig.header?.showFullscreen !== false);
+  let hasTopRow = $derived(
+    showHeaderBar &&
+      (showHeaderBrand || showHeaderTitle || showHeaderFullscreen || $pluginSlots.top.length > 0),
+  );
+  let avLayout = $derived(normalisedConfig.av?.layout ?? 'sidebar');
+  let useAVLayout = $derived(
+    chrome &&
+      settingsLayout === '1x1' &&
+      ($mediaType === 'audio' || $mediaType === 'video') &&
+      (avLayout === 'split' || avLayout === 'stacked'),
+  );
   let lastConfigInput:ViewerConfig|undefined;
+  let lastConfigTheme:ViewerConfig['theme']=initialConfig.theme;
   let lastPluginsInput:ViewerPlugin[]|undefined;
   let configInitialized=false;
   let pluginsInitialized=false;
@@ -123,7 +144,7 @@
   export function updateLayerOpacity(id:string,v:number):void{controller.updateLayerOpacity(id,v);} export function getLayerOpacities(){return get(layerOpacities);} export function getMediaSources(){return get(mediaSources);}
   export function on<K extends keyof ViewerEventMap>(e:K,h:(p:ViewerEventMap[K])=>void){return controller.on(e,h);} export function off<K extends keyof ViewerEventMap>(e:K,h:(p:ViewerEventMap[K])=>void){controller.off(e,h);} export function setEventTarget(v:EventTarget):void{controller.setEventTarget(v);}
 
-  $effect.pre(()=>{if(configInitialized&&config===lastConfigInput)return;configInitialized=true;lastConfigInput=config;normalisedConfig=normaliseConfigForViewer(config);if(normalisedConfig.language)locale=normalisedConfig.language;viewerState.config.set(normalisedConfig);});
+  $effect.pre(()=>{if(configInitialized&&config===lastConfigInput)return;configInitialized=true;lastConfigInput=config;normalisedConfig=normaliseConfigForViewer(config);if(normalisedConfig.language)locale=normalisedConfig.language;if(normalisedConfig.theme!==lastConfigTheme){lastConfigTheme=normalisedConfig.theme;if(normalisedConfig.theme)theme=resolveViewerTheme(normalisedConfig.theme);}viewerState.config.set(normalisedConfig);});
   $effect(()=>setLocale(locale));
   /* Components that read the page from context (the stage toolbar) follow the viewer's page. */
   $effect.pre(()=>{viewportState.selectedCanvasIndex=$selectedCanvasIndex;});
@@ -137,8 +158,19 @@
   onMount(()=>fullscreenController.attach()); onDestroy(()=>controller.destroy());
 </script>
 
-<div class="viewer" class:viewer--headless={!chrome} data-theme={theme} bind:this={viewerRoot}>
-  {#if chrome}<div class="viewer__top-row"><ViewerHeader {manifestId} manifestEntry={$manifestEntry}/><div class="viewer__top-actions">{#if $pluginSlots.top.length}<PluginSlot slot="top" plugins={$pluginSlots.top} context={pluginContext}/>{/if}<button class="viewer__fullscreen-btn viewer__fullscreen-btn--labelled" type="button" onclick={()=>fullscreenController.toggle()} aria-label={isFullscreen?$t('viewer.stage.controls.closeFullscreen'):$t('viewer.stage.controls.enterFullscreen')}>{#if isFullscreen}<Shrink aria-hidden="true"/>{:else}<Expand aria-hidden="true"/>{/if}<span>{isFullscreen?$t('viewer.stage.controls.closeFullscreen'):$t('viewer.stage.controls.fullscreen')}</span></button></div></div>{/if}
+<div class="viewer" class:viewer--headless={!chrome} class:viewer--no-header={chrome&&!hasTopRow} data-theme={theme} bind:this={viewerRoot}>
+  {#if hasTopRow}<div class="viewer__top-row">{#if showHeaderBrand||showHeaderTitle}<ViewerHeader {manifestId} manifestEntry={$manifestEntry} showBrand={showHeaderBrand} showTitle={showHeaderTitle}/>{/if}<div class="viewer__top-actions">{#if $pluginSlots.top.length}<PluginSlot slot="top" plugins={$pluginSlots.top} context={pluginContext}/>{/if}{#if showHeaderFullscreen}<button class="viewer__fullscreen-btn viewer__fullscreen-btn--labelled" type="button" onclick={()=>fullscreenController.toggle()} aria-label={isFullscreen?$t('viewer.stage.controls.closeFullscreen'):$t('viewer.stage.controls.enterFullscreen')}>{#if isFullscreen}<Shrink aria-hidden="true"/>{:else}<Expand aria-hidden="true"/>{/if}<span>{isFullscreen?$t('viewer.stage.controls.closeFullscreen'):$t('viewer.stage.controls.fullscreen')}</span></button>{/if}</div></div>{/if}
+  {#if useAVLayout}
+    <AVWorkspaceLayout
+      layout={avLayout === 'stacked' ? 'stacked' : 'split'}
+      oncollectionSelect={handleCollectionSelect}
+      oncanvasSelect={(d)=>requestCanvas(d.index)}
+    >
+      {#snippet stage()}
+        <Stage bind:this={stageRef} bind:canZoom rendererComponent={$rendererComponent} {avController} mediaSource={$mediaSource} annotations={annotationOverlay?$overlayAnnotations:[]} highlightIds={$highlightIds} activeAnnotationId={$activeAnnotationId} hoverAnnotationId={$hoverAnnotationId} overlayPlugins={$pluginSlots.overlay} {pluginContext} isFetching={$manifestEntry?.isFetching??false} error={$manifestEntry?.error??''} imageFilters={$imageFilters} mediaType={$mediaType} viewerConfig={normalisedConfig} fillHeight={true} showDock={false} allowThumbnails={false} allowSearch={$allowSearch} allowMetadata={$allowMetadata} allowAnnotations={$allowAnnotations} allowTools={false} allowLayers={false} allowSettings={false} allowContents={$contentsAvailable} showThumbnails={false} showContents={false} showSearch={false} showMetadata={false} showAnnotations={false} showTools={false} showLayers={false} layers={$mediaSources} layerOpacities={$layerOpacities} {rendererHandlers} rotation={$rotation} initialViewBox={initialViewState.viewBox} layoutMode="single" activeLayoutImages={$activeLayoutImages} onviewboxchange={controller.handleViewBoxChange} onzoomchange={controller.handleZoomChange} onrotationchange={controller.handleRotationChange} onpaneltoggle={(d)=>panelToggle(d.panel,d.open)} onrendererready={(d)=>controller.emitEvent('rendererReady',d)} onstageresize={(d)=>controller.emitEvent('stageResize',d)}/>
+      {/snippet}
+    </AVWorkspaceLayout>
+  {:else}
   {#if chrome&&normalisedConfig.sidebar?.enabled!==false&&sidebarCollapsed}<button class="viewer__expand-sidebar" type="button" onclick={()=>sidebarCollapsed=false} aria-label={$t('viewer.stage.controls.expandSidebar')} title={$t('viewer.stage.controls.expandSidebar')}><ChevronsRight aria-hidden="true"/></button>{/if}
   <div class="viewer__grid" class:viewer__grid--controls={chrome&&normalisedConfig.sidebar?.enabled!==false&&!sidebarCollapsed} class:viewer__grid--left={chrome&&$leftVisible&&!sidebarCollapsed} class:viewer__grid--nav-compact={chrome&&($leftVisible||narrow)&&!sidebarCollapsed&&!mobile} class:viewer__grid--sidebar-right={chrome&&normalisedConfig.sidebar?.position==='right'} class:viewer__grid--mobile={mobile}>
     {#if chrome&&normalisedConfig.sidebar?.enabled!==false&&!sidebarCollapsed}
@@ -161,6 +193,7 @@
     </main>
     {#if chrome&&$pluginSlots.right.length}<aside class="panel-stack panel-stack--right"><PluginSlot slot="right" plugins={$pluginSlots.right} context={pluginContext}/></aside>{/if}
   </div>
+  {/if}
 </div>
 <style>
   .viewer {
@@ -307,6 +340,16 @@
     padding: 0;
     border: 0;
     background: transparent;
+  }
+
+  .viewer--no-header {
+    grid-template-rows: minmax(0, 1fr);
+    gap: 0;
+    padding-top: 0;
+  }
+
+  .viewer--no-header :global(.av-workspace) {
+    border-top: 0;
   }
 
   .viewer--headless .viewer__grid {

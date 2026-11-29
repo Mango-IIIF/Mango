@@ -6,10 +6,15 @@
 
   interface Props {
     redesigned?: boolean;
+    embedded?: boolean;
     onclose?: () => void;
   }
 
-  let { redesigned = false, onclose = undefined }: Props = $props();
+  let {
+    redesigned = false,
+    embedded = false,
+    onclose = undefined,
+  }: Props = $props();
 
   const viewer = getViewerContext();
   const { searchHits } = viewer.derived;
@@ -29,15 +34,21 @@
   };
 </script>
 
-<section class="panel" aria-label={$t('viewer.panels.search.label')}>
-  <div class="panel__header">
-    <div class="panel__title">{$t('viewer.panels.search.title')}</div>
-    <PanelCloseButton
-      lucide={redesigned}
-      label={$t('viewer.panels.search.close')}
-      {onclose}
-    />
-  </div>
+<section
+  class="panel"
+  class:panel--embedded={embedded}
+  aria-label={$t('viewer.panels.search.label')}
+>
+  {#if !embedded}
+    <div class="panel__header">
+      <div class="panel__title">{$t('viewer.panels.search.title')}</div>
+      <PanelCloseButton
+        lucide={redesigned}
+        label={$t('viewer.panels.search.close')}
+        {onclose}
+      />
+    </div>
+  {/if}
   <div class="panel__body">
     <div class="search">
       <label class="search__label" for="search-input">

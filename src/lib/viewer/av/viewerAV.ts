@@ -32,19 +32,28 @@ const preferredLanguages = (config?: ViewerConfig): string[] => {
   );
 };
 
-const avConfig = (config?: ViewerConfig): AVPlayerConfig => ({
-  ...config?.av,
-  controls: {
-    navigation: false,
-    autoAdvance: false,
-    ...config?.av?.controls,
-  },
-  audioArt: {
-    captions: 'context',
-    ...config?.av?.audioArt,
-  },
-  preferredLanguages: preferredLanguages(config),
-});
+const avConfig = (config?: ViewerConfig): AVPlayerConfig => {
+  const {
+    layout: _layout,
+    showAudioArtwork: _showAudioArtwork,
+    ...playerConfig
+  } = config?.av ?? {};
+  void _layout;
+  void _showAudioArtwork;
+  return {
+    ...playerConfig,
+    controls: {
+      navigation: false,
+      autoAdvance: false,
+      ...playerConfig.controls,
+    },
+    audioArt: {
+      captions: 'context',
+      ...playerConfig.audioArt,
+    },
+    preferredLanguages: preferredLanguages(config),
+  };
+};
 
 const isTranscriptRendering = (id: string, format?: string): boolean => {
   const normalizedFormat = format?.toLowerCase() ?? '';
@@ -57,16 +66,42 @@ const isTranscriptRendering = (id: string, format?: string): boolean => {
 };
 
 /**
- * The AV model exposes Canvas renderings as downloads. Text renderings are also
- * valid IIIF transcript resources, so make them available to the package's
- * standalone transcript component without reparsing the source manifest.
+ * Deduplicate transcripts with identical `src` URLs (protects against older
+ * `@mango-iiif/av` releases and manifests that expose the same VTT in both
+ * `annotations` and `rendering`) and include any text Canvas renderings that
+ * are not already represented.
  */
 const includeRenderingTranscripts = (manifest: AVManifest): void => {
   for (const canvas of manifest.canvases) {
-    const knownIds = new Set(canvas.transcripts.map((transcript) => transcript.id));
+    const unique: typeof canvas.transcripts = [];
+    const knownIds = new Set<string>();
+    const knownSrcs = new Set<string>();
+
+    for (const transcript of canvas.transcripts) {
+      if (knownIds.has(transcript.id)) continue;
+      if (transcript.src && knownSrcs.has(transcript.src)) {
+        const existing = unique.find((item) => item.src === transcript.src);
+        if (existing) {
+          if (!existing.language && transcript.language) {
+            existing.language = transcript.language;
+          }
+          if (!existing.format && transcript.format) {
+            existing.format = transcript.format;
+          }
+        }
+        continue;
+      }
+      unique.push(transcript);
+      knownIds.add(transcript.id);
+      if (transcript.src) knownSrcs.add(transcript.src);
+    }
+
+    canvas.transcripts = unique;
+
     for (const rendering of canvas.rendering) {
       if (
         knownIds.has(rendering.id) ||
+        knownSrcs.has(rendering.id) ||
         !isTranscriptRendering(rendering.id, rendering.format)
       ) {
         continue;
@@ -79,6 +114,7 @@ const includeRenderingTranscripts = (manifest: AVManifest): void => {
         machineGenerated: false,
       });
       knownIds.add(rendering.id);
+      knownSrcs.add(rendering.id);
     }
   }
 };

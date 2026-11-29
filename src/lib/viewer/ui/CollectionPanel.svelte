@@ -1,25 +1,73 @@
 <script lang="ts">
   import '@mango-iiif/collection-navigator';
-  import type {
-    CollectionSelection,
-    CollectionTreeElement,
-    CollectionTreeMessages,
+  import {
+    CollectionController,
+    type CollectionSelection,
+    type CollectionTreeElement,
+    type CollectionTreeMessages,
   } from '@mango-iiif/collection-navigator';
   import { t } from '../../core/i18n';
   import { getViewerContext } from '../context';
 
   interface Props {
+    embedded?: boolean;
     onclose?: () => void;
     onselect?: (selection: CollectionSelection) => void;
   }
 
-  let { onclose, onselect }: Props = $props();
+  let { embedded = false, onclose, onselect }: Props = $props();
   const viewer = getViewerContext();
   const collectionEntry = viewer.derived.collectionEntry;
   const uiLocale = viewer.derived.uiLocale;
   let tree: CollectionTreeElement | undefined = $state();
   let loadedCollectionId = '';
   let error = $state('');
+
+  const resourceTypeOf = (value: Record<string, unknown>): string => {
+    const raw = value.type ?? value['@type'];
+    return typeof raw === 'string' ? raw.toLowerCase().replace(/^sc:/, '') : '';
+  };
+
+  /**
+   * Keep Manifest entries in a Collection as clickable leaves rather than
+   * expanding their `structures` (chapters) inside the Collection tree.
+   * Chapters belong in the dedicated Chapters panel, not the Collection view.
+   */
+  const stripManifestChapters = (value: unknown): unknown => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+    const record = value as Record<string, unknown>;
+    const type = resourceTypeOf(record);
+
+    if (type === 'manifest') {
+      const rest = { ...record };
+      delete rest.structures;
+      delete rest.sequences;
+      return { ...rest, items: [] };
+    }
+
+    if (type !== 'collection') return record;
+
+    const clone: Record<string, unknown> = { ...record };
+    for (const key of ['items', 'members', 'collections', 'manifests'] as const) {
+      if (Array.isArray(record[key])) {
+        clone[key] = (record[key] as unknown[]).map((child) => stripManifestChapters(child));
+      }
+    }
+    return clone;
+  };
+
+  const collectionFetch: typeof globalThis.fetch = async (input, init) => {
+    const response = await globalThis.fetch(input, init);
+    if (!response.ok) return response;
+    const data: unknown = await response.json();
+    return new Response(JSON.stringify(stripManifestChapters(data)), {
+      status: response.status,
+      statusText: response.statusText,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  };
+
+  const collectionController = new CollectionController({ fetch: collectionFetch });
 
   const collectionMessages = (): Partial<CollectionTreeMessages> => ({
     viewBy: $t('viewer.panels.collection.messages.viewBy'),
@@ -46,6 +94,7 @@
     const element = tree;
     if (!element) return;
 
+    element.controller = collectionController;
     const handleSelection = (event: Event) => {
       onselect?.((event as CustomEvent<CollectionSelection>).detail);
     };
@@ -65,23 +114,29 @@
     loadedCollectionId = entry.id;
     error = '';
     void element
-      .load(entry.json as Record<string, unknown>)
+      .load(stripManifestChapters(entry.json) as Record<string, unknown>)
       .catch((cause: unknown) => {
         error = cause instanceof Error ? cause.message : String(cause);
       });
   });
 </script>
 
-<section class="panel panel--collection" aria-label={$t('viewer.panels.collection.label')}>
-  <div class="panel__header">
-    <div class="panel__title">{$t('viewer.panels.collection.title')}</div>
-    <button
-      class="panel__close"
-      type="button"
-      aria-label={$t('viewer.panels.collection.close')}
-      onclick={() => onclose?.()}>{$t('common.closeGlyph')}</button
-    >
-  </div>
+<section
+  class="panel panel--collection"
+  class:panel--embedded={embedded}
+  aria-label={$t('viewer.panels.collection.label')}
+>
+  {#if !embedded}
+    <div class="panel__header">
+      <div class="panel__title">{$t('viewer.panels.collection.title')}</div>
+      <button
+        class="panel__close"
+        type="button"
+        aria-label={$t('viewer.panels.collection.close')}
+        onclick={() => onclose?.()}>{$t('common.closeGlyph')}</button
+      >
+    </div>
+  {/if}
 
   {#if error}
     <div class="panel__empty" role="alert">

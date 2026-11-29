@@ -6,6 +6,7 @@
     Hammer,
     Image,
     Info,
+    ListOrdered,
     ListTree,
     MessageSquare,
     MessageSquareText,
@@ -212,12 +213,12 @@
             class:viewer-sidebar__button--active={showContents && contentsTab === 'toc'}
             class="viewer-sidebar__button"
             type="button"
-            title={iconOnly ? $t('workspace.sidebar.collections') : undefined}
+            title={iconOnly ? $t('viewer.panels.contents.tocTab') : undefined}
             aria-pressed={showContents && contentsTab === 'toc'}
             onclick={() => oncontentsopen?.('toc')}
           >
-            <ListTree aria-hidden="true" />
-            <span>{$t('workspace.sidebar.collections')}</span>
+            <ListOrdered aria-hidden="true" />
+            <span>{$t('viewer.panels.contents.tocTab')}</span>
           </button>
         {/if}
         {#if allowTranscript}
@@ -415,12 +416,12 @@
           class:viewer-mobile-nav__button--active={showContents && contentsTab === 'toc'}
           class="viewer-mobile-nav__button"
           type="button"
-          aria-label={$t('workspace.sidebar.collections')}
-          title={$t('workspace.sidebar.collections')}
+          aria-label={$t('viewer.panels.contents.tocTab')}
+          title={$t('viewer.panels.contents.tocTab')}
           aria-pressed={showContents && contentsTab === 'toc'}
           onclick={() => oncontentsopen?.('toc')}
         >
-          <ListTree aria-hidden="true" />
+          <ListOrdered aria-hidden="true" />
         </button>
       {/if}
       {#if allowTranscript}

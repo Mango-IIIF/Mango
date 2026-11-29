@@ -360,7 +360,13 @@ export class Mango implements ViewerApi {
 }
 
 export { ViewerComponent };
-export type { ViewerConfig } from './core/types/config';
+export type {
+  ViewerAVConfig,
+  ViewerAVLayout,
+  ViewerAVPanelsConfig,
+  ViewerConfig,
+  ViewerHeaderConfig,
+} from './core/types/config';
 export type { ViewerMode, ViewBox, ViewerStateSnapshot } from './core/types/viewer';
 export type {
   PluginCapabilities,

@@ -61,9 +61,34 @@ const hasSpecificTarget = (annotation: ResolvedAnnotation): boolean =>
     annotation.time,
   );
 
+const isTimedTextTrackAnnotation = (
+  annotation: ResolvedAnnotation,
+): boolean => {
+  const isSupplement =
+    annotation.motivation?.some(
+      (m) => m === "supplementing" || m === "transcribing",
+    ) ?? false;
+  if (!isSupplement || hasSpecificTarget(annotation)) {
+    return false;
+  }
+  const bodies = annotation.bodies ?? [];
+  if (bodies.length === 0) return false;
+  return bodies.every((body) => {
+    if (body.value?.trim()) return false;
+    const format = body.format?.toLowerCase().split(";", 1)[0]?.trim();
+    const url = (body.href ?? body.src ?? "").toLowerCase().split(/[?#]/, 1)[0] ?? "";
+    return (
+      format === "text/vtt" ||
+      format === "application/x-subrip" ||
+      /\.(?:vtt|srt)$/.test(url)
+    );
+  });
+};
+
 const shouldDisplayOverlayAnnotation = (
   annotation: ResolvedAnnotation,
 ): boolean => {
+  if (isTimedTextTrackAnnotation(annotation)) return false;
   if (!isPaintingMotivation(annotation)) return true;
 
   // Exclude canvas-level painting entries and image-resource painting entries,
@@ -325,19 +350,20 @@ export const createAnnotationDerivedStores = ({
     },
   );
 
+  const displayAnnotations = derived(annotations, (items) =>
+    items.filter((annotation) => shouldDisplayOverlayAnnotation(annotation)),
+  );
+
   const overlayAnnotations = derived(
     [
       state.showAnnotations,
       state.keepAnnotationsVisible,
-      annotations,
+      displayAnnotations,
       searchHits,
       canvases,
       state.selectedCanvasIndex,
     ],
-    ([showAnnotations, keepAnnotationsVisible, items, hits, canvasList, canvasIndex]) => {
-      const displayable = items.filter((annotation) =>
-        shouldDisplayOverlayAnnotation(annotation),
-      );
+    ([showAnnotations, keepAnnotationsVisible, displayable, hits, canvasList, canvasIndex]) => {
       if (showAnnotations || keepAnnotationsVisible) {
         // Show all annotations for current canvas
         return displayable;
@@ -383,6 +409,7 @@ export const createAnnotationDerivedStores = ({
 
   return {
     annotations,
+    displayAnnotations,
     searchHits,
     overlayAnnotations,
     highlightIds,

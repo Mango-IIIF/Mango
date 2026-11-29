@@ -1,4 +1,4 @@
-import { createReadStream, existsSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync } from 'node:fs';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 
@@ -34,6 +34,23 @@ const serveDemoDistAsStatic = (): Plugin => ({
 
     server.middlewares.use((request, response, next) => {
       const pathname = new URL(request.url ?? '/', 'http://localhost').pathname;
+
+      if (/^\/iiif-pcw-(?:550555|574604)\/(?:manifest|annotations)\.json$/.test(pathname)) {
+        const fixturePath = join(root, pathname.replace(/^\/+/, ''));
+        if (existsSync(fixturePath)) {
+          const host = request.headers.host || 'localhost:5173';
+          const origin = `http://${host}`;
+          const body = readFileSync(fixturePath, 'utf8').replaceAll(
+            'http://localhost:5173/iiif-pcw-',
+            `${origin}/iiif-pcw-`,
+          );
+          response.setHeader('Content-Type', 'application/json; charset=utf-8');
+          response.setHeader('Cache-Control', 'no-store');
+          response.end(body);
+          return;
+        }
+      }
+
       if (!pathname.startsWith('/dist/')) {
         next();
         return;

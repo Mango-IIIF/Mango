@@ -80,6 +80,7 @@ export type ViewerDerivedStores = {
   mediaType: Readable<MediaType | null>;
   rendererComponent: Readable<RendererComponent | null>;
   annotations: Readable<ResolvedAnnotation[]>;
+  displayAnnotations: Readable<ResolvedAnnotation[]>;
   overlayAnnotations: Readable<ResolvedAnnotation[]>;
   searchHits: Readable<ResolvedAnnotation[]>;
   highlightIds: Readable<string[]>;
@@ -368,7 +369,7 @@ export const createViewerDerived = (
     null,
   );
 
-  const { annotations, searchHits, overlayAnnotations, highlightIds } =
+  const { annotations, displayAnnotations, searchHits, overlayAnnotations, highlightIds } =
     createAnnotationDerivedStores({
       manifestEntry,
       canvases,
@@ -597,6 +598,7 @@ export const createViewerDerived = (
     mediaType,
     rendererComponent,
     annotations,
+    displayAnnotations,
     overlayAnnotations,
     searchHits,
     highlightIds,

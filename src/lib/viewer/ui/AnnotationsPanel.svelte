@@ -11,15 +11,22 @@
 
   interface Props {
     redesigned?: boolean;
+    embedded?: boolean;
     onclose?: (() => void) | undefined;
   }
 
-  let { redesigned = false, onclose = undefined }: Props = $props();
+  let {
+    redesigned = false,
+    embedded = false,
+    onclose = undefined,
+  }: Props = $props();
 
   const viewer = getViewerContext();
-  const { overlayAnnotations, uiLocale, metadataLocale } = viewer.derived;
+  const { overlayAnnotations, uiLocale, metadataLocale, mediaType } = viewer.derived;
+  const listAnnotations = viewer.derived.displayAnnotations ?? overlayAnnotations;
   const { activeAnnotationId, keepAnnotationsVisible } = viewer.state;
   const controller = viewer.controller;
+  const isAVMedia = $derived($mediaType === 'audio' || $mediaType === 'video');
 
   const preferredLanguages = $derived(
     expandPreferredLanguages([$uiLocale, $metadataLocale, 'en']),
@@ -48,6 +55,17 @@
   const isSelectable = (annotation: ResolvedAnnotation) =>
     isPlaced(annotation) || Boolean(annotation.time);
 
+  const formatTimestamp = (seconds: number): string => {
+    if (!Number.isFinite(seconds)) return '00:00:00';
+    const total = Math.max(0, Math.floor(seconds));
+    const hours = Math.floor(total / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    const secs = total % 60;
+    return [hours, minutes, secs]
+      .map((part) => String(part).padStart(2, '0'))
+      .join(':');
+  };
+
   const selectAnnotation = (id: string) => {
     controller.handleAnnotationSelect({ id });
   };
@@ -63,9 +81,9 @@
         <span class="annotation-list__badge">{$t('viewer.panels.annotations.tag')}</span>
       {/if}
       {#if annotation.time}
-        <span class="annotation-list__meta">
-          {$t('viewer.panels.annotations.secondsShort', { seconds: annotation.time.start })}
-        </span>
+        <time class="annotation-list__meta">
+          {formatTimestamp(annotation.time.start)}
+        </time>
       {/if}
     </div>
   {/if}
@@ -110,44 +128,49 @@
 
 <section
   class="panel panel--annotations"
+  class:panel--embedded={embedded}
   aria-label={$t('viewer.panels.annotations.label')}
 >
-  <div class="panel__header">
-    <div class="panel__title">{$t('viewer.panels.annotations.title')}</div>
-    <PanelCloseButton
-      lucide={redesigned}
-      label={$t('viewer.panels.annotations.close')}
-      {onclose}
-    />
-  </div>
-  <button
-    type="button"
-    role="switch"
-    class="annotation-visibility-toggle"
-    class:annotation-visibility-toggle--active={$keepAnnotationsVisible}
-    aria-checked={$keepAnnotationsVisible}
-    onclick={() => keepAnnotationsVisible.update((visible) => !visible)}
-  >
-    <span class="annotation-visibility-toggle__copy">
-      <span class="annotation-visibility-toggle__label">
-        {$t('viewer.panels.annotations.keepVisible')}
+  {#if !embedded}
+    <div class="panel__header">
+      <div class="panel__title">{$t('viewer.panels.annotations.title')}</div>
+      <PanelCloseButton
+        lucide={redesigned}
+        label={$t('viewer.panels.annotations.close')}
+        {onclose}
+      />
+    </div>
+  {/if}
+  {#if !isAVMedia}
+    <button
+      type="button"
+      role="switch"
+      class="annotation-visibility-toggle"
+      class:annotation-visibility-toggle--active={$keepAnnotationsVisible}
+      aria-checked={$keepAnnotationsVisible}
+      onclick={() => keepAnnotationsVisible.update((visible) => !visible)}
+    >
+      <span class="annotation-visibility-toggle__copy">
+        <span class="annotation-visibility-toggle__label">
+          {$t('viewer.panels.annotations.keepVisible')}
+        </span>
+        <span class="annotation-visibility-toggle__description">
+          {$t('viewer.panels.annotations.keepVisibleDescription')}
+        </span>
       </span>
-      <span class="annotation-visibility-toggle__description">
-        {$t('viewer.panels.annotations.keepVisibleDescription')}
+      <span class="annotation-visibility-toggle__switch" aria-hidden="true">
+        <span></span>
       </span>
-    </span>
-    <span class="annotation-visibility-toggle__switch" aria-hidden="true">
-      <span></span>
-    </span>
-  </button>
+    </button>
+  {/if}
   <div class="panel__body">
-    {#if $overlayAnnotations.length === 0}
+    {#if $listAnnotations.length === 0}
       <div class="panel__empty">
         {$t('viewer.panels.annotations.emptyList')}
       </div>
     {:else}
       <ul class="annotation-list">
-        {#each $overlayAnnotations as annotation}
+        {#each $listAnnotations as annotation}
           <li
             class="annotation-list__item {annotation.motivation?.includes('tagging') ? 'annotation-list__item--tag' : ''}"
             class:annotation-list__item--placed={isPlaced(annotation)}
@@ -351,6 +374,7 @@
 
   .annotation-list__meta {
     font-size: 11px;
+    font-variant-numeric: tabular-nums;
     color: var(--viewer-muted);
   }
 

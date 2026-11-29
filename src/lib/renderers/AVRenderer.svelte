@@ -17,11 +17,13 @@
     AVPlayerController,
     MangoAVPlayerElement,
   } from '@mango-iiif/av';
+  import type { ViewerAVConfig } from '../core/types/config';
   import type { MediaSource } from '../iiif/mediaResolver';
 
   interface Props {
     controller: AVPlayerController;
     source?: MediaSource;
+    avConfig?: ViewerAVConfig;
     onmediaplay?: (payload: { time: number }) => void;
     onmediapause?: (payload: { time: number }) => void;
     onmediatimeupdate?: (payload: { time: number; duration?: number }) => void;
@@ -32,6 +34,7 @@
   let {
     controller,
     source = undefined,
+    avConfig = undefined,
     onmediaplay,
     onmediapause,
     onmediatimeupdate,
@@ -43,65 +46,141 @@
   let segment: { start: number; end: number } | null = null;
   let segmentEnded = false;
 
+  const showAudioArtwork = $derived(avConfig?.showAudioArtwork !== false);
+
   const VIEWER_STYLE_ID = 'mango-av-viewer-styles';
 
-  const applyViewerStyles = (element: MangoAVPlayerElement): void => {
+  const buildViewerStyles = (showCover: boolean): string => `
+    .player {
+      height: 100%;
+      min-height: 0;
+      gap: 0;
+    }
+    .player[data-kind='video'] {
+      justify-content: center;
+    }
+    .player[data-kind='video'] .stage {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+    }
+    .player[data-kind='video'] .ramp {
+      container-type: size;
+      display: grid;
+      place-items: center;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+    }
+    .player[data-kind='video'] .ramp .video-js,
+    .player[data-kind='video'] .ramp .video-js.vjs-fluid {
+      width: 100cqw !important;
+      height: 100cqh !important;
+      max-width: 100cqw;
+      max-height: 100cqh;
+      min-height: 0;
+      padding-top: 0 !important;
+      aspect-ratio: auto;
+    }
+    .player[data-kind='video'] .ramp .video-js video,
+    .player[data-kind='video'] .ramp .video-js .vjs-poster,
+    .player[data-kind='video'] .ramp .video-js .vjs-poster img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+    .player[data-kind='audio'] {
+      height: auto;
+    }
+    .player[data-kind='audio'] .stage {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+    }
+    ${
+      showCover
+        ? ''
+        : `
+    .player[data-kind='audio'] .cover {
+      display: none;
+    }
+    .player[data-kind='audio'] .ramp .vjs-control-bar {
+      border-radius: var(--mango-av-radius);
+    }`
+    }
+    .ramp .vjs-control-bar {
+      flex-wrap: nowrap;
+      align-items: center;
+    }
+    .ramp .vjs-control-bar .vjs-volume-panel {
+      flex: 0 0 auto;
+    }
+    media-controller:not([audio]) {
+      aspect-ratio: var(
+        --mango-viewer-av-player-aspect-ratio,
+        var(--mango-av-player-aspect-ratio)
+      );
+      width: min(
+        100%,
+        var(--mango-viewer-av-player-max-width, 100%)
+      );
+      margin-inline: auto;
+      height: 100%;
+    }
+    media-controller[audio] {
+      height: 100%;
+      min-height: 0;
+    }
+    .audio-art {
+      aspect-ratio: var(--mango-viewer-audio-art-aspect-ratio, 16 / 7);
+      min-height: var(--mango-viewer-audio-art-min-height, 0);
+      box-sizing: border-box;
+    }
+    media-controller[audio] .audio-art {
+      aspect-ratio: auto;
+      height: calc(100% - 44px);
+    }
+    @media (max-width: 480px) {
+      media-controller {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+      }
+      media-control-bar {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        overflow: hidden;
+      }
+      media-time-range {
+        flex: 1 1 48px;
+        min-width: 48px;
+      }
+      media-seek-backward-button,
+      media-seek-forward-button,
+      media-volume-range,
+      media-playback-rate-menu-button {
+        display: none;
+      }
+    }
+  `;
+
+  const applyViewerStyles = (element: MangoAVPlayerElement, showCover: boolean): void => {
     const root = element.shadowRoot;
-    if (!root || root.getElementById(VIEWER_STYLE_ID)) return;
-    const style = document.createElement('style');
-    style.id = VIEWER_STYLE_ID;
-    style.textContent = `
-      media-controller:not([audio]) {
-        aspect-ratio: var(
-          --mango-viewer-av-player-aspect-ratio,
-          var(--mango-av-player-aspect-ratio)
-        );
-        width: min(
-          100%,
-          var(--mango-viewer-av-player-max-width, 100%)
-        );
-        margin-inline: auto;
-        height: 100%;
-      }
-      .player,
-      media-controller[audio] {
-        height: 100%;
-        min-height: 0;
-      }
-      .audio-art {
-        aspect-ratio: var(--mango-viewer-audio-art-aspect-ratio, 16 / 7);
-        min-height: var(--mango-viewer-audio-art-min-height, 0);
-        box-sizing: border-box;
-      }
-      media-controller[audio] .audio-art {
-        aspect-ratio: auto;
-        height: calc(100% - 44px);
-      }
-      @media (max-width: 480px) {
-        media-controller {
-          width: 100%;
-          max-width: 100%;
-          min-width: 0;
-        }
-        media-control-bar {
-          width: 100%;
-          max-width: 100%;
-          min-width: 0;
-          overflow: hidden;
-        }
-        media-time-range {
-          flex: 1 1 48px;
-          min-width: 48px;
-        }
-        media-seek-backward-button,
-        media-seek-forward-button,
-        media-volume-range,
-        media-playback-rate-menu-button {
-          display: none;
-        }
-      }
-    `;
-    root.append(style);
+    if (!root) return;
+    const css = buildViewerStyles(showCover);
+    let style = root.getElementById(VIEWER_STYLE_ID) as HTMLStyleElement | null;
+    if (!style) {
+      style = document.createElement('style');
+      style.id = VIEWER_STYLE_ID;
+      style.textContent = css;
+      root.append(style);
+    } else if (style.textContent !== css) {
+      style.textContent = css;
+    }
   };
 
   $effect(() => {
@@ -112,13 +191,20 @@
     // resolving its media URL. A no-op configuration event runs the package's
     // public source-resolution path until that lifecycle bug is fixed upstream.
     if (controller.manifest) controller.configure({});
-    applyViewerStyles(element);
+    applyViewerStyles(element, showAudioArtwork);
 
-    const observer = new MutationObserver(() => applyViewerStyles(element));
+    const observer = new MutationObserver(() => applyViewerStyles(element, showAudioArtwork));
     if (element.shadowRoot) {
       observer.observe(element.shadowRoot, { childList: true, subtree: true });
     }
     return () => observer.disconnect();
+  });
+
+  $effect(() => {
+    const element = playerElement;
+    const showCover = showAudioArtwork;
+    if (!element) return;
+    applyViewerStyles(element, showCover);
   });
 
   $effect(() => {
@@ -176,10 +262,14 @@
     segmentEnded = false;
     controller.seekTo(start);
   };
-
 </script>
 
-<div class:av-renderer--video={source?.type === 'video'} class="av-renderer">
+<div
+  class="av-renderer"
+  class:av-renderer--video={source?.type === 'video'}
+  class:av-renderer--audio={source?.type === 'audio'}
+  class:av-renderer--audio-compact={source?.type === 'audio' && !showAudioArtwork}
+>
   <mango-av-player bind:this={playerElement}></mango-av-player>
 </div>
 
@@ -191,7 +281,13 @@
     height: 100%;
     min-height: 0;
     width: 100%;
-    place-items: start center;
+    place-items: stretch;
+  }
+
+  .av-renderer--audio {
+    container-type: inline-size;
+    height: auto;
+    align-content: start;
   }
 
   mango-av-player {
@@ -221,9 +317,13 @@
     --mango-av-text: var(--viewer-text, #e8edf4);
     --mango-av-muted: var(--viewer-muted, #9aa6b2);
     --mango-av-border: var(--viewer-panel-border, rgba(255, 255, 255, 0.12));
-    --mango-av-radius: var(--mango-viewer-media-radius, 1rem);
+    --mango-av-radius: var(--mango-viewer-media-radius, var(--viewer-chrome-radius, 0));
     --media-primary-color: var(--viewer-text, #e8edf4);
     --media-secondary-color: var(--viewer-stage, #111720);
+  }
+
+  .av-renderer--audio mango-av-player {
+    height: auto;
   }
 
   .av-renderer--video mango-av-player {

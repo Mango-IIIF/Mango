@@ -40,4 +40,11 @@ describe('ViewerDock navigation availability', () => {
     expect(target.querySelector('.viewer-sidebar')).toBeNull();
     expect(target.querySelector('[aria-label="Gallery"]')).toBeTruthy();
   });
+
+  it('labels the chapters control as Chapters rather than Collections', () => {
+    const target = renderDock({ allowChapters: true, allowCollection: false });
+
+    expect(target.textContent).toContain('Chapters');
+    expect(target.textContent).not.toContain('Collections');
+  });
 });

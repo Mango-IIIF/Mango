@@ -14,6 +14,14 @@ export const createPlugin = (): ViewerPlugin => {
         if (payload.preventZoom) return;
         const annotation = payload.annotation;
         if (!annotation) return;
+        const mediaType = ctx.viewer.getMediaType();
+        if (
+          annotation.time &&
+          (mediaType === 'audio' || mediaType === 'video')
+        ) {
+          ctx.viewer.seekTo?.(annotation.time.start);
+          return;
+        }
         const current = ctx.viewer.getViewBox();
         const box = resolveAnnotationViewBox(annotation, current);
         if (!box || box.w === 0 || box.h === 0) return;

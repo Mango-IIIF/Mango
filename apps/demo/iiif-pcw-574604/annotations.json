@@ -1,0 +1,126 @@
+{
+  "@context": "http://iiif.io/api/presentation/3/context.json",
+  "id": "http://localhost:5173/iiif-pcw-574604/annotations.json",
+  "type": "AnnotationPage",
+  "label": {
+    "en": [
+      "Suggested annotations (unreviewed)"
+    ]
+  },
+  "items": [
+    {
+      "id": "urn:uuid:5b6ac8b1-c8e5-4ec6-a90d-35e606ac24a1",
+      "type": "Annotation",
+      "motivation": "tagging",
+      "body": [
+        { "type": "TextualBody", "value": "Danny Frisby", "format": "text/plain", "language": "en", "purpose": "tagging" },
+        { "type": "TextualBody", "value": "Person", "purpose": "classifying", "format": "text/plain" }
+      ],
+      "target": "http://localhost:5173/iiif-pcw-574604/canvas/video#t=0,846.64",
+      "generator": { "type": "Software", "name": "RAMP prototype: machine-generated draft, unreviewed" },
+      "label": { "en": ["Danny Frisby"] }
+    },
+    {
+      "id": "urn:uuid:1c41426a-0490-45f6-bdcb-7edc659e7cbc",
+      "type": "Annotation",
+      "motivation": "tagging",
+      "body": [
+        { "type": "TextualBody", "value": "United Nations", "format": "text/plain", "language": "en", "purpose": "tagging" },
+        { "type": "TextualBody", "value": "Concept", "purpose": "classifying", "format": "text/plain" },
+        { "id": "https://www.wikidata.org/wiki/Q1065", "type": "Text", "format": "text/html", "label": { "en": ["United Nations"] } }
+      ],
+      "target": "http://localhost:5173/iiif-pcw-574604/canvas/video#t=415.12,545.59",
+      "generator": { "type": "Software", "name": "RAMP prototype: machine-generated draft, unreviewed" },
+      "label": { "en": ["United Nations"] }
+    },
+    {
+      "id": "urn:uuid:90194321-a8f7-490c-b185-0ce68f86f05b",
+      "type": "Annotation",
+      "motivation": "linking",
+      "body": [
+        { "type": "TextualBody", "value": "Original interview on People’s Collection Wales", "format": "text/plain", "language": "en", "purpose": "tagging" },
+        { "type": "TextualBody", "value": "Collection item", "purpose": "classifying", "format": "text/plain" },
+        { "id": "https://www.peoplescollection.wales/items/574604", "type": "Text", "format": "text/html", "label": { "en": ["Original interview on People’s Collection Wales"] } }
+      ],
+      "target": "http://localhost:5173/iiif-pcw-574604/canvas/video#t=0,846.64",
+      "generator": { "type": "Software", "name": "RAMP prototype: machine-generated draft, unreviewed" },
+      "label": { "en": ["Original interview on People’s Collection Wales"] }
+    },
+    {
+      "id": "urn:uuid:d0614a2b-5d79-43be-be5c-bc3cb9213d2f",
+      "type": "Annotation",
+      "motivation": "tagging",
+      "body": [
+        { "type": "TextualBody", "value": "British Army", "format": "text/plain", "language": "en", "purpose": "tagging" },
+        { "type": "TextualBody", "value": "Concept", "purpose": "classifying", "format": "text/plain" },
+        { "id": "https://www.wikidata.org/wiki/Q222595", "type": "Text", "format": "text/html", "label": { "en": ["British Army"] } }
+      ],
+      "target": "http://localhost:5173/iiif-pcw-574604/canvas/video#t=54.04,115.34",
+      "generator": { "type": "Software", "name": "RAMP prototype: machine-generated draft, unreviewed" },
+      "label": { "en": ["British Army"] }
+    },
+    {
+      "id": "urn:uuid:21207811-7ec1-4521-bc13-e4f8df6728a0",
+      "type": "Annotation",
+      "motivation": "tagging",
+      "body": [
+        { "type": "TextualBody", "value": "Northern Ireland", "format": "text/plain", "language": "en", "purpose": "tagging" },
+        { "type": "TextualBody", "value": "Place", "purpose": "classifying", "format": "text/plain" },
+        { "id": "https://www.wikidata.org/wiki/Q26", "type": "Text", "format": "text/html", "label": { "en": ["Northern Ireland"] } }
+      ],
+      "target": "http://localhost:5173/iiif-pcw-574604/canvas/video#t=553.29,582.77",
+      "generator": { "type": "Software", "name": "RAMP prototype: machine-generated draft, unreviewed" },
+      "label": { "en": ["Northern Ireland"] }
+    },
+    {
+      "id": "urn:uuid:c73f8ed9-befc-4b70-b310-0951ddd880a4",
+      "type": "Annotation",
+      "motivation": "tagging",
+      "body": [
+        { "type": "TextualBody", "value": "Bosnia and Herzegovina", "format": "text/plain", "language": "en", "purpose": "tagging" },
+        { "type": "TextualBody", "value": "Place", "purpose": "classifying", "format": "text/plain" },
+        { "id": "https://www.wikidata.org/wiki/Q225", "type": "Text", "format": "text/html", "label": { "en": ["Bosnia and Herzegovina"] } }
+      ],
+      "target": "http://localhost:5173/iiif-pcw-574604/canvas/video#t=167.37,194.61",
+      "generator": { "type": "Software", "name": "RAMP prototype: machine-generated draft, unreviewed" },
+      "label": { "en": ["Bosnia and Herzegovina"] }
+    },
+    {
+      "id": "urn:uuid:52761de1-8f36-4c23-bd22-299441b29623",
+      "type": "Annotation",
+      "motivation": "tagging",
+      "body": [
+        { "type": "TextualBody", "value": "Search and rescue", "format": "text/plain", "language": "en", "purpose": "tagging" },
+        { "type": "TextualBody", "value": "Concept", "purpose": "classifying", "format": "text/plain" }
+      ],
+      "target": "http://localhost:5173/iiif-pcw-574604/canvas/video#t=655.57,678.79",
+      "generator": { "type": "Software", "name": "RAMP prototype: machine-generated draft, unreviewed" },
+      "label": { "en": ["Search and rescue"] }
+    },
+    {
+      "id": "urn:uuid:eddfaad1-499a-4eca-8c4e-4f2ec0abb048",
+      "type": "Annotation",
+      "motivation": "tagging",
+      "body": [
+        { "type": "TextualBody", "value": "Peacekeeping", "format": "text/plain", "language": "en", "purpose": "tagging" },
+        { "type": "TextualBody", "value": "Concept", "purpose": "classifying", "format": "text/plain" }
+      ],
+      "target": "http://localhost:5173/iiif-pcw-574604/canvas/video#t=188.03,194.61",
+      "generator": { "type": "Software", "name": "RAMP prototype: machine-generated draft, unreviewed" },
+      "label": { "en": ["Peacekeeping"] }
+    },
+    {
+      "id": "urn:uuid:61a0391c-1645-45c6-b224-7bca15f20805",
+      "type": "Annotation",
+      "motivation": "tagging",
+      "body": [
+        { "type": "TextualBody", "value": "Wales", "format": "text/plain", "language": "en", "purpose": "tagging" },
+        { "type": "TextualBody", "value": "Place", "purpose": "classifying", "format": "text/plain" },
+        { "id": "https://www.wikidata.org/wiki/Q25", "type": "Text", "format": "text/html", "label": { "en": ["Wales"] } }
+      ],
+      "target": "http://localhost:5173/iiif-pcw-574604/canvas/video#t=668.79,678.79",
+      "generator": { "type": "Software", "name": "RAMP prototype: machine-generated draft, unreviewed" },
+      "label": { "en": ["Wales"] }
+    }
+  ]
+}

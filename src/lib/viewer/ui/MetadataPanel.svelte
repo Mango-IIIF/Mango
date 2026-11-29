@@ -19,10 +19,15 @@
 
   interface Props {
     redesigned?: boolean;
+    embedded?: boolean;
     onclose?: () => void;
   }
 
-  let { redesigned = false, onclose = undefined }: Props = $props();
+  let {
+    redesigned = false,
+    embedded = false,
+    onclose = undefined,
+  }: Props = $props();
 
   const viewer = getViewerContext();
   const {
@@ -91,16 +96,19 @@
 
 <section
   class="panel panel--metadata"
+  class:panel--embedded={embedded}
   aria-label={$t('viewer.panels.metadata.label')}
 >
-  <div class="panel__header">
-    <div class="panel__title">{$t('viewer.panels.metadata.title')}</div>
-    <PanelCloseButton
-      lucide={redesigned}
-      label={$t('viewer.panels.metadata.close')}
-      {onclose}
-    />
-  </div>
+  {#if !embedded}
+    <div class="panel__header">
+      <div class="panel__title">{$t('viewer.panels.metadata.title')}</div>
+      <PanelCloseButton
+        lucide={redesigned}
+        label={$t('viewer.panels.metadata.close')}
+        {onclose}
+      />
+    </div>
+  {/if}
   <div class="panel__body metadata" class:metadata--redesigned={redesigned}>
     <div class="metadata__map" hidden={!$manifestGeoLocation}>
       <div class="metadata__map-target" bind:this={mapElement}></div>

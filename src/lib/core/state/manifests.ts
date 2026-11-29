@@ -66,17 +66,20 @@ export const fetchManifest = async (manifestId: string): Promise<void> => {
     },
   }));
 
+  let json: unknown;
+  let resourceType: "collection" | "manifest";
+  let manifestoObject: ManifestoManifest | undefined;
+  let model: NormalizedManifest | undefined;
+  let canvases: CanvasSummary[] = [];
+  let label: string | undefined;
+
   try {
     const response = await fetch(manifestId);
     if (!response.ok) {
       throw new Error(`HTTP error ${response.status}`);
     }
-    const json: unknown = await response.json();
-    const resourceType = isIIIFCollection(json) ? "collection" : "manifest";
-    let manifestoObject: ManifestoManifest | undefined;
-    let model: NormalizedManifest | undefined;
-    let canvases: CanvasSummary[] = [];
-    let label: string | undefined;
+    json = await response.json();
+    resourceType = isIIIFCollection(json) ? "collection" : "manifest";
 
     if (resourceType === "manifest") {
       try {
@@ -92,20 +95,6 @@ export const fetchManifest = async (manifestId: string): Promise<void> => {
         manifestoObject = undefined;
       }
     }
-
-    manifestsStore.update((current) => ({
-      ...current,
-      [manifestId]: {
-        id: manifestId,
-        json,
-        manifesto: manifestoObject,
-        model,
-        resourceType,
-        label,
-        canvases,
-        isFetching: false,
-      },
-    }));
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     manifestsStore.update((current) => ({
@@ -117,5 +106,20 @@ export const fetchManifest = async (manifestId: string): Promise<void> => {
         error: message,
       },
     }));
+    return;
   }
+
+  manifestsStore.update((current) => ({
+    ...current,
+    [manifestId]: {
+      id: manifestId,
+      json,
+      manifesto: manifestoObject,
+      model,
+      resourceType,
+      label,
+      canvases,
+      isFetching: false,
+    },
+  }));
 };

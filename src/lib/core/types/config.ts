@@ -1,8 +1,45 @@
 import type { AVPlayerConfig } from '@mango-iiif/av/core';
 
+/**
+ * Presentation layout used when viewing audio or video manifests:
+ * - `'sidebar'` (default): standard Mango navigation rail and slide-out panels.
+ * - `'split'`: read-only two-column view with the player on the left and a tabbed panel
+ *   (Transcript, Chapters, Annotations, Search, Metadata, Collection) on the right.
+ * - `'stacked'`: read-only single-column view with the player on top and the tabbed panel underneath.
+ */
+export type ViewerAVLayout = 'sidebar' | 'split' | 'stacked';
+
+export type ViewerAVPanelsConfig = NonNullable<AVPlayerConfig['panels']> & {
+  search?: boolean;
+  collection?: boolean;
+};
+
+export type ViewerAVConfig = Omit<AVPlayerConfig, 'panels'> & {
+  layout?: ViewerAVLayout;
+  /** Show the cover artwork / title header above the audio player controls. Defaults to `true`. */
+  showAudioArtwork?: boolean;
+  /** Control which tabs appear in the AV panel. Empty tabs are automatically hidden. */
+  panels?: ViewerAVPanelsConfig;
+};
+
+export type ViewerHeaderConfig = {
+  /** Show the entire top bar. Defaults to `true`. */
+  visible?: boolean;
+  /** Show the Mango brand mark in the top bar. Defaults to `true`. */
+  showBrand?: boolean;
+  /** Show the manifest title in the top bar. Defaults to `true`. */
+  showTitle?: boolean;
+  /** Show the fullscreen button in the top bar. Defaults to `true`. */
+  showFullscreen?: boolean;
+};
+
 export type ViewerConfig = {
   language?: string;
   theme?: 'dark' | 'light' | 'sepia' | 'midnight' | string;
+  /** Show the top bar (Mango symbol, manifest title, and fullscreen action). Defaults to `true`. */
+  showHeader?: boolean;
+  /** Fine-grained top bar visibility options. */
+  header?: ViewerHeaderConfig;
   showThumbnails?: boolean;
   /** Where the page thumbnails go: a strip under the toolbar (default) or a sidebar panel. */
   thumbnails?: {
@@ -35,8 +72,8 @@ export type ViewerConfig = {
   pdf?: {
     page?: number;
   };
-  /** Audio/video player, controls, transcript, request, and playback options. */
-  av?: AVPlayerConfig;
+  /** Audio/video player, layout, controls, transcript, request, and playback options. */
+  av?: ViewerAVConfig;
   initialCanvasIndex?: number;
   initialLayoutMode?: 'single' | 'two-page' | 'continuous' | 'gallery';
   initialRotation?: number;

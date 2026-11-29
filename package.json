@@ -1,6 +1,6 @@
 {
   "name": "@mango-iiif/iiif-viewer",
-  "version": "0.9.2",
+  "version": "0.10.0",
   "description": "A Svelte-based viewer for IIIF resources.",
   "license": "MIT",
   "repository": {
@@ -88,7 +88,7 @@
   "dependencies": {
     "@google/model-viewer": "^4.1.0",
     "@lucide/svelte": "^1.25.0",
-    "@mango-iiif/av": "^1.0.0",
+    "@mango-iiif/av": "^1.0.3",
     "@mango-iiif/annotation": "^3.0.0",
     "@mango-iiif/collection-navigator": "^0.0.5",
     "@mango-iiif/iiif-search-client": "^0.0.2",

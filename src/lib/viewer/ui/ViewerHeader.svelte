@@ -5,6 +5,8 @@
 
   export let manifestId = '';
   export let manifestEntry: ManifestEntry | undefined;
+  export let showBrand = true;
+  export let showTitle = true;
   export let brand: string | undefined = undefined;
   export let buttonTitle: string | undefined = undefined;
   export let buttonLabel: string | undefined = undefined;
@@ -16,19 +18,23 @@
 </script>
 
 <header class="viewer__header">
-  <MangoFooterBrand
-    position="inline"
-    {brand}
-    {buttonTitle}
-    {buttonLabel}
-    {aboutTitle}
-    {aboutDescription}
-    {aboutVersion}
-    {aboutHomepage}
-    {aboutVisitLabel}
-  />
-  {#if manifestId && (manifestEntry?.label || manifestEntry?.isFetching || manifestEntry?.error)}
-    <span class="viewer__header-divider" aria-hidden="true">|</span>
+  {#if showBrand}
+    <MangoFooterBrand
+      position="inline"
+      {brand}
+      {buttonTitle}
+      {buttonLabel}
+      {aboutTitle}
+      {aboutDescription}
+      {aboutVersion}
+      {aboutHomepage}
+      {aboutVisitLabel}
+    />
+  {/if}
+  {#if showTitle && manifestId && (manifestEntry?.label || manifestEntry?.isFetching || manifestEntry?.error)}
+    {#if showBrand}
+      <span class="viewer__header-divider" aria-hidden="true">|</span>
+    {/if}
     <div class="manifest">
       <span class="manifest__title">
         {#if manifestEntry?.isFetching}

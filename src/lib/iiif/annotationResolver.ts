@@ -312,9 +312,11 @@ export const getCanvasAnnotations = (
         getItems?: () => unknown[];
         items?: unknown[];
       };
-      // Get items from the annotation page
-      const items =
-        typeof pageObj.getItems === 'function' ? pageObj.getItems() : pageObj.items || [];
+      // External IIIF 3.0 AnnotationPage references omit `items`, so manifesto's
+      // `getItems()` can return `undefined` or `null`.
+      const rawItems =
+        typeof pageObj?.getItems === 'function' ? pageObj.getItems() : collectAnnotationItems(page);
+      const items = Array.isArray(rawItems) ? rawItems : [];
 
       for (const annotation of items) {
         pushUnique(
@@ -349,10 +351,11 @@ export const getCanvasAnnotations = (
       items?: unknown[];
       resources?: unknown[];
     };
-    const items =
+    const rawItems =
       typeof pageObj?.getItems === 'function'
         ? pageObj.getItems()
         : collectAnnotationItems(page);
+    const items = Array.isArray(rawItems) ? rawItems : [];
     for (const annotation of items) {
       pushUnique(
         resolveAnnotation(annotation, resolvedCanvasId, fallback, 'manifest', manifestId),

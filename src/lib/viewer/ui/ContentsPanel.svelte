@@ -7,6 +7,7 @@
   } from '@mango-iiif/av';
   import { getViewerContext } from '../context';
   import { t } from '../../core/i18n';
+  import { attachCompactChaptersStyles } from '../av/chaptersStyles';
   import PanelCloseButton from './PanelCloseButton.svelte';
 
   interface Props {
@@ -50,7 +51,13 @@
   });
 
   $effect(() => {
-    if (chaptersElement) chaptersElement.controller = avController;
+    if (chaptersElement) {
+      chaptersElement.controller = avController;
+      return attachCompactChaptersStyles(chaptersElement);
+    }
+  });
+
+  $effect(() => {
     if (transcriptElement) transcriptElement.controller = avController;
   });
 </script>
@@ -61,7 +68,7 @@
       {redesigned
         ? activeTab === 'transcript'
           ? $t('workspace.sidebar.transcription')
-          : $t('workspace.sidebar.collections')
+          : $t('viewer.panels.contents.tocTab')
         : $t('viewer.panels.contents.title')}
     </div>
     <PanelCloseButton
@@ -105,13 +112,17 @@
       {#if !hasToc}
         <div class="panel__empty">{$t('viewer.panels.contents.emptyToc')}</div>
       {:else}
-        <mango-av-chapters bind:this={chaptersElement}></mango-av-chapters>
+        <mango-av-chapters bind:this={chaptersElement}>
+          <span slot="heading" hidden></span>
+        </mango-av-chapters>
       {/if}
     {:else}
       {#if !hasTranscript}
         <div class="panel__empty">{$t('viewer.panels.contents.emptyTranscript')}</div>
       {:else}
-        <mango-av-transcript bind:this={transcriptElement}></mango-av-transcript>
+        <mango-av-transcript bind:this={transcriptElement}>
+          <span slot="heading" hidden></span>
+        </mango-av-transcript>
       {/if}
     {/if}
   </div>
@@ -128,10 +139,10 @@
     --mango-av-text: var(--viewer-text, #e8edf4);
     --mango-av-muted: var(--viewer-muted, #9aa6b2);
     --mango-av-border: var(--viewer-panel-border, rgba(255, 255, 255, 0.12));
-    --mango-av-radius: 0.625rem;
-  }
-
-  mango-av-transcript {
+    --mango-av-panel-background: transparent;
+    --mango-av-panel-border: 0;
+    --mango-av-panel-padding: 0;
+    --mango-av-list-height: none;
     --mango-av-radius: 0;
   }
 </style>
