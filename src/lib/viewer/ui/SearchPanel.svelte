@@ -95,7 +95,14 @@
                 type="button"
                 onclick={() => handleResultClick(hit)}
               >
-                {hit.text || $t('viewer.panels.search.hitFallback')}
+                {#if hit.label?.trim()}
+                  <span class="search-list__label">{hit.label.trim()}</span>
+                {/if}
+                {#if hit.text?.trim() && hit.text.trim() !== hit.label?.trim()}
+                  <span class="search-list__text">{hit.text.trim()}</span>
+                {:else if !hit.label?.trim()}
+                  <span class="search-list__text">{$t('viewer.panels.search.hitFallback')}</span>
+                {/if}
               </button>
             </li>
           {/each}
@@ -184,6 +191,8 @@
   }
 
   .search-list__button {
+    display: grid;
+    gap: 2px;
     width: 100%;
     padding: 6px 8px;
     border: none;
@@ -194,6 +203,15 @@
     font-size: 12px;
     cursor: pointer;
     transition: background-color 0.2s;
+  }
+
+  .search-list__label {
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
+  .search-list__text {
+    line-height: 1.4;
   }
 
   .search-list__button:hover {

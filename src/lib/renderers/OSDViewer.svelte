@@ -92,7 +92,8 @@
   let filterCss = $state('none');
   let tooltip: {
     id: string;
-    text: string;
+    label?: string;
+    text?: string;
     x: number;
     y: number;
     maxWidth: number;
@@ -274,8 +275,11 @@
       tooltip = null;
       return;
     }
-    const text = target.title?.trim() || fallbackText;
-    if (!text) {
+    const label = target.label?.trim() || undefined;
+    const body = target.title?.trim() || undefined;
+    const distinctBody = body && body !== label ? body : undefined;
+    const text = distinctBody ?? (!label ? fallbackText : undefined);
+    if (!label && !text) {
       tooltip = null;
       return;
     }
@@ -308,7 +312,14 @@
     const maxWidth = containerWidth
       ? Math.min(320, Math.max(180, containerWidth * 0.6))
       : 240;
-    tooltip = { id: target.id, text, x, y: anchorY, maxWidth };
+    tooltip = {
+      id: target.id,
+      ...(label ? { label } : {}),
+      ...(text ? { text } : {}),
+      x,
+      y: anchorY,
+      maxWidth,
+    };
   };
 
   const updateRendered = () => {
@@ -1292,7 +1303,12 @@
         style="left: {tooltip.x}px; top: {tooltip.y}px; max-width: {tooltip.maxWidth}px;"
         role="tooltip"
       >
-        {tooltip.text}
+        {#if tooltip.label}
+          <div class="annotation-tooltip__label">{tooltip.label}</div>
+        {/if}
+        {#if tooltip.text}
+          <div class="annotation-tooltip__text">{tooltip.text}</div>
+        {/if}
       </div>
     {/if}
   </div>
@@ -1345,5 +1361,13 @@
     box-shadow: var(--viewer-dock-button-shadow, 0 12px 30px rgba(0, 0, 0, 0.45));
     pointer-events: auto;
     z-index: 2;
+  }
+
+  .annotation-tooltip__label {
+    font-weight: 600;
+  }
+
+  .annotation-tooltip__label + .annotation-tooltip__text {
+    margin-top: 2px;
   }
 </style>
