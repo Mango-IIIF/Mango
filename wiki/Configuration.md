@@ -219,6 +219,36 @@ viewer.config = {
 These hooks let the host application apply its own access policy; they do not
 make Mango a complete IIIF Authentication client.
 
+### Standalone audio/video player (`mode="av"`)
+
+For an embed that only ever shows audio or video, use `mode="av"`. The AV
+layout is drawn from the first paint, so the page does not flash the full
+viewer chrome while the manifest loads. AV options go at the top level of
+`config`, next to the general options, without an `av` wrapper:
+
+```html
+<mango-viewer
+  mode="av"
+  manifest-id="https://example.org/iiif/item/manifest"
+  config='{
+    "theme": "light",
+    "header": { "showBrand": false, "showTitle": false },
+    "layout": "stacked",
+    "panels": { "chapters": true, "metadata": false },
+    "showAudioArtwork": false,
+    "height": "auto",
+    "maxPanelHeight": "480px"
+  }'
+></mango-viewer>
+```
+
+- `layout` is `stacked` (the default in this mode) or `split`. `sidebar` is
+  not available.
+- Any key that is not a general viewer option is passed to the AV player, so
+  every option in the table above works at the top level.
+- A nested `av` object is still accepted. Where a key appears in both places,
+  the top-level value wins.
+
 ## TypeScript source of truth
 
 The complete public type is `ViewerConfig`, exported from

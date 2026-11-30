@@ -24,4 +24,11 @@ export type ViewerStateSnapshot = {
   annotationCount: number;
   layerOpacities?: Record<string, number>;
 };
-export type ViewerMode = 'viewer' | 'workspace';
+/**
+ * - `'viewer'` (default): full viewer chrome for any media type.
+ * - `'workspace'`: multi-pane comparison workspace.
+ * - `'av'`: standalone audio/video player. The AV layout is used from the first
+ *   paint (no sidebar while the manifest loads) and AV options are read from the
+ *   top level of `config` (see `ViewerAVModeConfig`).
+ */
+export type ViewerMode = 'viewer' | 'workspace' | 'av';

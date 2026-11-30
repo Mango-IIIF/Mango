@@ -178,4 +178,20 @@ describe('Viewer config', () => {
     await tick();
     expect(target.querySelector('.panel--metadata')).toBe(panel);
   });
+
+  it('renders the AV layout immediately in av mode, before any manifest has loaded', () => {
+    const target = document.createElement('div');
+    document.body.appendChild(target);
+    targets.push(target);
+    mounted.push(
+      mount(Viewer, {
+        target,
+        props: { mode: 'av', config: { theme: 'light', layout: 'stacked' } },
+      }),
+    );
+
+    expect(target.querySelector('.av-workspace--stacked')).toBeTruthy();
+    expect(target.querySelector('.viewer-sidebar')).toBeNull();
+    expect(target.querySelector('.viewer__control-rail')).toBeNull();
+  });
 });

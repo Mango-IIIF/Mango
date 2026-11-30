@@ -362,6 +362,7 @@ export class Mango implements ViewerApi {
 export { ViewerComponent };
 export type {
   ViewerAVConfig,
+  ViewerAVModeConfig,
   ViewerAVLayout,
   ViewerAVPanelsConfig,
   ViewerConfig,

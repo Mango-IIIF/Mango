@@ -30,7 +30,7 @@
 <script lang="ts">
   import Viewer from './Viewer.svelte';
   import { normaliseViewerConfig, parseViewerConfig } from '../core/config/normalise';
-  import type { ViewerConfig } from '../core/types/config';
+  import type { ViewerAVModeConfig, ViewerConfig } from '../core/types/config';
   import type { ViewerEventMap } from '../core/types/events';
   import type { ModelPose, ModelPoseOptions } from '../core/types/model';
   import type { ViewerApiTarget } from '../core/types/viewer-api';
@@ -44,7 +44,8 @@
   import type { StagePoint } from '../core/types/renderer';
 
   export let manifestId = '';
-  export let config: string | ViewerConfig | undefined = undefined;
+  /** In `mode="av"` this may be a flat `ViewerAVModeConfig` (AV options at the top level). */
+  export let config: string | ViewerConfig | ViewerAVModeConfig | undefined = undefined;
   export let mode: ViewerMode | undefined = undefined;
   export let plugins: ViewerPlugin[] = [];
   let parsedConfig: ViewerConfig | undefined;

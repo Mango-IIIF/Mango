@@ -35,6 +35,26 @@ export type ViewerAVConfig = Omit<AVPlayerConfig, 'panels'> & {
   panels?: ViewerAVPanelsConfig;
 };
 
+/**
+ * Config accepted when the viewer runs in `mode="av"`. AV options sit at the top
+ * level beside the general viewer options instead of under `av`:
+ *
+ * ```json
+ * { "theme": "light", "layout": "stacked", "height": "auto",
+ *   "panels": { "metadata": false }, "showAudioArtwork": false }
+ * ```
+ *
+ * Any key that is not a general `ViewerConfig` option is treated as an AV option,
+ * so every `@mango-iiif/av` player option works here too. A nested `av` object is
+ * still accepted; top-level keys win where both are given.
+ */
+export type ViewerAVModeConfig = Omit<ViewerConfig, 'av'> &
+  Omit<ViewerAVConfig, 'layout'> & {
+    /** Defaults to `'stacked'` in `av` mode. */
+    layout?: Exclude<ViewerAVLayout, 'sidebar'>;
+    av?: ViewerAVConfig;
+  };
+
 export type ViewerHeaderConfig = {
   /** Show the entire top bar. Defaults to `true`. */
   visible?: boolean;

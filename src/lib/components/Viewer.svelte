@@ -1,7 +1,7 @@
 <script lang="ts">
   import ViewerLayout from '../features/viewer/ViewerLayout.svelte';
   import WorkspaceLayout from '../features/workspace/WorkspaceLayout.svelte';
-  import type { ViewerConfig } from '../core/types/config';
+  import type { ViewerAVModeConfig, ViewerConfig } from '../core/types/config';
   import type { ViewerPlugin } from '../core/types/plugin';
   import type { ViewerEventMap } from '../core/types/events';
   import type { ContentSize, ViewBox } from '../core/types/viewer';
@@ -10,12 +10,14 @@
   import type { MediaSource } from '../iiif/mediaResolver';
   import type { ViewerApiTarget } from '../core/types/viewer-api';
   import { ViewerApiAdapter } from '../viewer/api/ViewerApiAdapter';
+  import { toAVModeViewerConfig } from '../core/config/normalise';
   import type { ResolvedAnnotation } from '../iiif/annotationResolver';
   import type { StagePoint } from '../core/types/renderer';
 
   interface Props {
     manifestId?: string;
-    config?: ViewerConfig | undefined;
+    /** In `mode="av"` this may also be a flat `ViewerAVModeConfig`. */
+    config?: ViewerConfig | ViewerAVModeConfig | undefined;
     plugins?: ViewerPlugin[];
     mode?: ViewerMode | undefined;
   }
@@ -26,6 +28,11 @@
     plugins = [],
     mode = undefined,
   }: Props = $props();
+
+  const avMode = $derived(mode === 'av');
+  /* In `av` mode the host supplies AV options at the top level; translate once here
+     so the layout and AV player keep reading the usual `config.av` shape. */
+  const layoutConfig = $derived(avMode ? toAVModeViewerConfig(config) : config);
 
   let layoutRef: ViewerApiTarget | null = $state(null);
   const api = new ViewerApiAdapter(() => layoutRef);
@@ -275,8 +282,9 @@
   <ViewerLayout
     bind:this={layoutRef}
     bind:manifestId
-    {config}
+    config={layoutConfig}
     {plugins}
+    {avMode}
     chrome={true}
   />
 {/if}

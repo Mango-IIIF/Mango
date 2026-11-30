@@ -40,8 +40,8 @@
   import { navigateMango } from '@mango-iiif/collection-navigator/mango';
   import type { CollectionSelection } from '@mango-iiif/collection-navigator';
 
-  interface Props { manifestId?: string; config?: ViewerConfig; plugins?: ViewerPlugin[]; chrome?: boolean; toolbar?: boolean; canvasIndex?: number; oncanvaschange?: (detail:{canvasIndex:number})=>void; /** Draw annotations on the stage. Off for hosts that draw their own, such as an editor. */ annotationOverlay?: boolean; /** Asked before the viewer's own controls turn the page. Return false to stay. */ onbeforecanvaschange?: (detail:{canvasIndex:number})=>boolean|void; }
-  let { manifestId=$bindable(''), config=undefined, plugins=[], chrome=false, toolbar=undefined, canvasIndex=undefined, oncanvaschange=undefined, annotationOverlay=true, onbeforecanvaschange=undefined }:Props=$props();
+  interface Props { manifestId?: string; config?: ViewerConfig; plugins?: ViewerPlugin[]; chrome?: boolean; toolbar?: boolean; canvasIndex?: number; oncanvaschange?: (detail:{canvasIndex:number})=>void; /** Draw annotations on the stage. Off for hosts that draw their own, such as an editor. */ annotationOverlay?: boolean; /** Asked before the viewer's own controls turn the page. Return false to stay. */ onbeforecanvaschange?: (detail:{canvasIndex:number})=>boolean|void; /** Standalone AV player: use the AV layout from the first paint instead of waiting for the media type. */ avMode?: boolean; }
+  let { manifestId=$bindable(''), config=undefined, plugins=[], chrome=false, toolbar=undefined, canvasIndex=undefined, oncanvaschange=undefined, annotationOverlay=true, onbeforecanvaschange=undefined, avMode=false }:Props=$props();
   const normaliseConfigForViewer=(value?:ViewerConfig):ViewerConfig=>{
     const next=normaliseViewerConfig(value);
     if(next.sidebar?.open!==undefined)return next;
@@ -88,16 +88,25 @@
     showHeaderBar && !hasHeaderContent && showHeaderFullscreen,
   );
   let avLayout = $derived(normalisedConfig.av?.layout ?? 'sidebar');
+  /*
+   * Outside `av` mode the AV layout can only be chosen once the manifest reports
+   * an audio/video media type, so the first paint is the full sidebar chrome and
+   * then swaps over (the flicker standalone players saw). In `av` mode the
+   * layout is committed up front and never depends on `$mediaType`.
+   */
   let useAVLayout = $derived(
     chrome &&
       settingsLayout === '1x1' &&
-      ($mediaType === 'audio' || $mediaType === 'video') &&
-      (avLayout === 'split' || avLayout === 'stacked'),
+      (avMode ||
+        (($mediaType === 'audio' || $mediaType === 'video') &&
+          (avLayout === 'split' || avLayout === 'stacked'))),
   );
   let hostRequestsAutoHeight = $state(false);
+  /* In `av` mode, auto height also applies while the media type is still
+     unknown, so the host does not start at full height and then collapse. */
   let autoHeightAudio = $derived(
     useAVLayout &&
-      $mediaType === 'audio' &&
+      ($mediaType === 'audio' || (avMode && $mediaType === null)) &&
       (normalisedConfig.av?.height === 'auto' || hostRequestsAutoHeight),
   );
   let lastConfigInput:ViewerConfig|undefined;
