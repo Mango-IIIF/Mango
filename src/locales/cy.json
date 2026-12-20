@@ -113,7 +113,8 @@
         "effects": "Effeithiau",
         "invert": "Gwrthdroi",
         "grayscale": "Graddlwyd",
-        "reset": "Ailosod"
+        "reset": "Ailosod",
+        "resetFilter": "Ailosod {label}"
       },
       "search": {
         "label": "Panel chwilio",
@@ -144,7 +145,9 @@
         "title": "Haenau",
         "close": "Cau haenau",
         "baseImage": "Delwedd Sylfaen",
-        "layerNumber": "Haen {number}"
+        "layerNumber": "Haen {number}",
+        "solo": "Unigol",
+        "showOnly": "Dangos {name} yn unig"
       }
     },
     "stage": {
@@ -219,7 +222,16 @@
       "canvasAlt": "Cynfas {index}",
       "page": "Tudalen {n}: {label}",
       "pages": "Tudalennau",
-      "viewAll": "Gweld pob un o'r {count} tudalen"
+      "viewAll": "Gweld pob un o'r {count} tudalen",
+      "scrubPages": "Sgrwbio tudalennau",
+      "scrollLeft": "Sgrolio mân-luniau i’r chwith",
+      "scrollRight": "Sgrolio mân-luniau i’r dde",
+      "collapseStrip": "Crebachu stribed mân-luniau",
+      "expandStrip": "Ehangu stribed mân-luniau",
+      "backToViewer": "Yn ôl i’r gwyliwr",
+      "filterPlaceholder": "Hidlo tudalennau…",
+      "filterLabel": "Hidlo tudalennau",
+      "noMatches": "Dim tudalennau yn cyfateb i’r hidlydd."
     },
     "dock": {
       "gallery": "G",
@@ -276,7 +288,12 @@
       "pageNumber": "Rhif tudalen",
       "replaceManifest": "Disodli'r maniffest yn y ffenestr hon",
       "previousCanvas": "Cynfas blaenorol",
-      "nextCanvas": "Cynfas nesaf"
+      "nextCanvas": "Cynfas nesaf",
+      "closeWindow": "Cau ffenestr",
+      "splitWindow": "Hollti ffenestr",
+      "maximizeWindow": "Ffocysu golwg sengl",
+      "swapWindow": "Cyfnewid safle ffenestr",
+      "resetSplit": "Cliciwch ddwywaith i ailosod y rhaniad"
     },
     "emptySlot": {
       "dropZone": "Ffenestr weithle wag",
@@ -305,7 +322,16 @@
       "oneByTwoAnnouncement": "Dewiswyd y gosodiad un a dau. Mae tri golwg ar agor",
       "grid": "Grid",
       "gridAria": "Gosodiad grid, 2 wrth 2",
-      "gridAnnouncement": "Dewiswyd gosodiad grid"
+      "gridAnnouncement": "Dewiswyd gosodiad grid",
+      "curtain": "Llen llithro",
+      "curtainAria": "Cymhariaeth llen llithro, dwy olygfa yn gorgyffwrdd",
+      "curtainAnnouncement": "Cymhariaeth llen llithro wedi’i dewis",
+      "syncZoom": "Cysoni chwyddo",
+      "syncPages": "Cysoni tudalennau",
+      "swapPanes": "Cyfnewid cwareli",
+      "exitCompare": "Gadael cymharu",
+      "curtainHandle": "Llusgwch i gymharu golygfeydd",
+      "inspectingPane": "Cwarel {number}"
     },
     "manifestManager": {
       "ariaLabel": "Rheolwr maniffestau IIIF",

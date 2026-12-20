@@ -30,6 +30,8 @@
     showThumbnails?: boolean;
     redesigned?: boolean;
     contentsTab?: 'toc' | 'transcript';
+    /** Active pane context banner shown during multi-window comparison. */
+    activePaneContext?: { number: number; title?: string } | null;
     leftPlugins?: ViewerPlugin[];
     pluginContext: Omit<PluginContext, 'mount'>;
     onpanelToggle?: (panel: 'collection' | 'annotations' | 'tools' | 'search' | 'metadata' | 'contents' | 'settings' | 'layers' | 'compare' | 'thumbnails', open: boolean) => void;
@@ -52,6 +54,7 @@
     showThumbnails = false,
     redesigned = false,
     contentsTab = 'toc',
+    activePaneContext = null,
     leftPlugins = [],
     pluginContext,
     onpanelToggle,
@@ -114,6 +117,18 @@
   hidden={!visible}
   aria-label={$t('viewer.panels.leftLabel')}
 >
+  {#if activePaneContext && !showCompare && !showSettings}
+    <div class="panel-stack__pane-context">
+      <span class="panel-stack__pane-pill">
+        {$t('workspace.compare.inspectingPane', { number: activePaneContext.number })}
+      </span>
+      {#if activePaneContext.title}
+        <span class="panel-stack__pane-title" title={activePaneContext.title}>
+          {activePaneContext.title}
+        </span>
+      {/if}
+    </div>
+  {/if}
   {#if loaded.thumbnails}
     <div hidden={!showThumbnails}>
       <ThumbnailsPanel
@@ -245,25 +260,11 @@
   .panel-stack--left.panel-stack--redesigned {
     padding: 14px 18px 20px;
     border-radius: 0 var(--viewer-chrome-radius, 0) var(--viewer-chrome-radius, 0) 0;
-    background: var(--viewer-panel, #121922);
+    background: var(--viewer-panel, #13171f);
+    border-color: var(--viewer-panel-border);
     box-shadow: none;
     transform-origin: left center;
     animation: viewer-secondary-panel-enter 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-
-  :global(.viewer:is([data-theme='light'], [data-theme='sepia'])) .panel-stack--left.panel-stack--redesigned {
-    border-color: rgba(34, 48, 65, 0.12);
-    background: #e9edf3;
-  }
-
-  :global(.viewer[data-theme='sepia']) .panel-stack--left.panel-stack--redesigned {
-    border-color: rgba(76, 58, 35, 0.16);
-    background: #e8dcc6;
-  }
-
-  :global(.viewer[data-theme='midnight']) .panel-stack--left.panel-stack--redesigned {
-    border-color: rgba(126, 180, 235, 0.15);
-    background: #071321;
   }
 
   .panel-stack--left.panel-stack--redesigned :global(.panel) {
@@ -281,7 +282,7 @@
   .panel-stack--left.panel-stack--redesigned :global(.panel__title) {
     color: var(--viewer-text);
     font-size: 17px;
-    font-family: Georgia, 'Times New Roman', serif;
+    font-family: var(--viewer-font-serif, Georgia, 'Times New Roman', serif);
     font-weight: 600;
     letter-spacing: 0;
     text-transform: none;
@@ -296,6 +297,39 @@
   .panel-stack--left.panel-stack--redesigned :global(.panel__body) {
     font-size: 12px;
     line-height: 1.48;
+  }
+
+  .panel-stack__pane-context {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: var(--viewer-control-radius, 6px);
+    border: 1px solid var(--viewer-panel-border);
+    background: var(--viewer-well-bg);
+    min-width: 0;
+  }
+
+  .panel-stack__pane-pill {
+    flex: none;
+    padding: 2px 7px;
+    border-radius: 999px;
+    border: 1px solid var(--viewer-accent-2, #5cc2eb);
+    background: color-mix(in srgb, var(--viewer-accent-2, #5cc2eb) 14%, transparent);
+    color: var(--viewer-accent-2, #5cc2eb);
+    font-size: 10.5px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .panel-stack__pane-title {
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--viewer-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
   }
 
   @keyframes viewer-secondary-panel-enter {
@@ -448,8 +482,9 @@
     flex-wrap: wrap;
     gap: 6px;
     padding: 6px;
-    border-radius: 8px;
-    background: rgba(255, 255, 255, 0.05);
+    border-radius: var(--viewer-card-radius, 8px);
+    border: 1px solid var(--viewer-panel-border);
+    background: var(--viewer-well-bg);
   }
 
   :global(.panel__tab) {
@@ -460,27 +495,21 @@
     font-size: 12px;
     font-weight: 600;
     color: var(--viewer-text);
-    background: rgba(255, 255, 255, 0.06);
+    background: var(--viewer-card-bg);
     cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease;
+  }
+
+  :global(.panel__tab:hover:not(.panel__tab--active)) {
+    background: var(--viewer-card-hover-bg);
+    border-color: var(--viewer-card-border);
   }
 
   :global(.panel__tab--active) {
-    border: 1px solid color-mix(in srgb, var(--viewer-accent-2, #2ac7ff) 64%, transparent);
-    background: color-mix(in srgb, var(--viewer-accent-2, #2ac7ff) 14%, transparent);
-    color: var(--viewer-text, #f5fbff);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--viewer-accent-2, #2ac7ff) 8%, transparent);
-  }
-
-  :global(.viewer:is([data-theme='light'], [data-theme='sepia'])) .panel-stack--left :global(.panel__tab) {
-    background: rgba(255, 255, 255, 0.78);
-    color: #223041;
-  }
-
-  :global(.viewer:is([data-theme='light'], [data-theme='sepia'])) .panel-stack--left :global(.panel__tab--active) {
-    border-color: var(--viewer-accent-2, #159fce);
-    background: color-mix(in srgb, var(--viewer-accent-2, #2ac7ff) 13%, transparent);
-    color: var(--viewer-text, #16435a);
-    box-shadow: inset 0 0 0 1px rgba(21, 159, 206, 0.1);
+    border: 1px solid color-mix(in srgb, var(--viewer-accent-2, #5cc2eb) 68%, transparent);
+    background: color-mix(in srgb, var(--viewer-accent-2, #5cc2eb) 14%, transparent);
+    color: var(--viewer-text);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--viewer-accent-2, #5cc2eb) 8%, transparent);
   }
 
   :global(.panel__subtext) {

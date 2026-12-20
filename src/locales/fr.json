@@ -113,7 +113,8 @@
         "effects": "Effets",
         "invert": "Inverser",
         "grayscale": "Niveaux de gris",
-        "reset": "Réinitialiser"
+        "reset": "Réinitialiser",
+        "resetFilter": "Réinitialiser {label}"
       },
       "search": {
         "label": "Panneau de recherche",
@@ -144,7 +145,9 @@
         "title": "Calques",
         "close": "Fermer les calques",
         "baseImage": "Image de base",
-        "layerNumber": "Calque {number}"
+        "layerNumber": "Calque {number}",
+        "solo": "Solo",
+        "showOnly": "Afficher uniquement {name}"
       }
     },
     "stage": {
@@ -219,7 +222,16 @@
       "canvasAlt": "Canevas {index}",
       "page": "Page {n} : {label}",
       "pages": "Pages",
-      "viewAll": "Voir les {count} pages"
+      "viewAll": "Voir les {count} pages",
+      "scrubPages": "Parcourir les pages",
+      "scrollLeft": "Faire défiler les miniatures à gauche",
+      "scrollRight": "Faire défiler les miniatures à droite",
+      "collapseStrip": "Réduire le bandeau de miniatures",
+      "expandStrip": "Développer le bandeau de miniatures",
+      "backToViewer": "Retour au visualiseur",
+      "filterPlaceholder": "Filtrer les pages…",
+      "filterLabel": "Filtrer les pages",
+      "noMatches": "Aucune page ne correspond au filtre."
     },
     "dock": {
       "gallery": "G",
@@ -276,7 +288,12 @@
       "pageNumber": "Numéro de page",
       "replaceManifest": "Remplacer le manifeste de cette fenêtre",
       "previousCanvas": "Canevas précédent",
-      "nextCanvas": "Canevas suivant"
+      "nextCanvas": "Canevas suivant",
+      "closeWindow": "Fermer la fenêtre",
+      "splitWindow": "Diviser la fenêtre",
+      "maximizeWindow": "Afficher en vue unique",
+      "swapWindow": "Échanger la position de la fenêtre",
+      "resetSplit": "Double-cliquer pour réinitialiser la séparation"
     },
     "emptySlot": {
       "dropZone": "Fenêtre vide",
@@ -305,7 +322,16 @@
       "oneByTwoAnnouncement": "Disposition un et deux sélectionnée. Trois vues sont ouvertes",
       "grid": "Grille",
       "gridAria": "Disposition en grille, 2 par 2",
-      "gridAnnouncement": "Disposition en grille sélectionnée"
+      "gridAnnouncement": "Disposition en grille sélectionnée",
+      "curtain": "Rideau glissant",
+      "curtainAria": "Comparaison par rideau glissant, deux vues superposées",
+      "curtainAnnouncement": "Comparaison par rideau glissant sélectionnée",
+      "syncZoom": "Synchroniser le zoom",
+      "syncPages": "Synchroniser les pages",
+      "swapPanes": "Permuter les volets",
+      "exitCompare": "Quitter la comparaison",
+      "curtainHandle": "Faire glisser pour comparer les vues",
+      "inspectingPane": "Volet {number}"
     },
     "manifestManager": {
       "ariaLabel": "Gestionnaire de manifestes IIIF",

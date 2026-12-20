@@ -8,7 +8,9 @@ import {
   type ViewerTheme,
 } from "../core/themes";
 
-export type ViewerSettingsLayout = "1x1" | "1x2" | "2x1" | "1x2-panel" | "2x2";
+import type { WorkspaceLayoutPreset } from "../core/types/workspace";
+
+export type ViewerSettingsLayout = WorkspaceLayoutPreset;
 /**
  * Every selectable theme, in the order the settings panel offers them. Defined
  * once in `core/themes.ts` alongside the canonical CSS tokens in `core/themes.css`.

@@ -21,8 +21,12 @@
   import StageToolbar from '../../viewer/ui/StageToolbar.svelte';
   import GalleryStrip from '../../viewer/ui/GalleryStrip.svelte';
   import ManifestManager from '../workspace/ManifestManager.svelte';
-  import GridContainer from '../workspace/GridContainer.svelte';
+  import GridContainer, { type SyncedViewportSignal } from '../workspace/GridContainer.svelte';
+  import CurtainCompareView from '../workspace/CurtainCompareView.svelte';
+  import CompareToolbar from '../workspace/CompareToolbar.svelte';
   import { WorkspaceStore } from '../workspace/workspaceStore.svelte';
+  import { manifestsStore } from '../../core/state/manifests';
+  import type { WorkspaceLayoutPreset } from '../../core/types/workspace';
   import { createViewerState } from '../../viewer/state/viewerState';
   import { createViewerDerived } from '../../viewer/state/viewerDerived';
   import { createViewerController } from '../../viewer/state/viewerController';
@@ -63,8 +67,14 @@
   let normalisedConfig:ViewerConfig=$state(initialConfig);
   let theme:ViewerSettingsTheme=$state(resolveViewerTheme(initialConfig.theme));
   let locale=$state(initialConfig.language??'en');
-  let settingsLayout=$state<'1x1'|'1x2'|'2x1'|'1x2-panel'|'2x2'>('1x1');
+  let settingsLayout=$state<WorkspaceLayoutPreset>('1x1');
   let workspace=$state<WorkspaceStore|null>(null);
+  let showCompare=$state(false);
+  let syncZoom=$state(false);
+  let syncPages=$state(false);
+  let syncedViewport=$state<SyncedViewportSignal|null>(null);
+  let syncSeq=0;
+  let splitReadout=$state('');
   let contentsTab=$state<'toc'|'transcript'>('toc');
   let sidebarCollapsed=$state(false);
   let showControls=$state(true);
@@ -129,9 +139,77 @@
     updateLayerOpacity:controller.updateLayerOpacity,getLayerOpacities:()=>get(layerOpacities),getMediaSources:()=>get(mediaSources),on:controller.on,off:controller.off
   };
   pluginContext.viewer=viewerApi;
-  setViewerContext({state:viewerState,derived:viewerDerived,controller,settings:{get layout(){return settingsLayout;},set layout(v){if(v===settingsLayout)return;settingsLayout=v;if(v==='1x1'){workspace=null;return;}showMetadata.set(false);showSearch.set(false);showAnnotations.set(false);showTools.set(false);showSettings.set(false);showContents.set(false);showLayers.set(false);workspace??=new WorkspaceStore(manifestId);workspace.setLayoutPreset(v);},get theme(){return theme;},set theme(v){theme=v;},get locale(){return locale;},set locale(v){locale=v;normalisedConfig={...normalisedConfig,language:v};viewerState.config.set(normalisedConfig);},get layoutMode(){return get(layoutMode);},set layoutMode(v){controller.setLayoutMode(v);}}});
+  setViewerContext({state:viewerState,derived:viewerDerived,controller,settings:{get layout(){return settingsLayout;},set layout(v){if(v===settingsLayout)return;settingsLayout=v;if(v==='1x1'){workspace=null;splitReadout='';return;}workspace??=new WorkspaceStore(manifestId);workspace.setLayoutPreset(v);},get theme(){return theme;},set theme(v){theme=v;},get locale(){return locale;},set locale(v){locale=v;normalisedConfig={...normalisedConfig,language:v};viewerState.config.set(normalisedConfig);},get layoutMode(){return get(layoutMode);},set layoutMode(v){controller.setLayoutMode(v);}}});
 
-  const panelToggle=(panel:Parameters<typeof controller.setPanelOpen>[0],open:boolean)=>controller.setPanelOpen(panel,open);
+  const leftPanelVisible = $derived($leftVisible || showCompare);
+  const toolsModified = $derived(
+    $imageFilters.brightness !== 100 ||
+      $imageFilters.contrast !== 100 ||
+      $imageFilters.saturation !== 100 ||
+      $imageFilters.invert ||
+      $imageFilters.grayscale,
+  );
+  const layersModified = $derived(
+    $mediaSources.some((layer, idx) => {
+      const value = $layerOpacities[layer.id];
+      if (value === undefined) return false;
+      return idx === 0 ? value !== 1 : value !== 0;
+    }),
+  );
+  const activePaneContext = $derived.by(() => {
+    if (settingsLayout === '1x1' || !workspace) return null;
+    const windows = workspace.windows;
+    const idx = windows.findIndex((win) => win.id === workspace?.activeWindowId);
+    const active = idx >= 0 ? windows[idx] : windows[0];
+    if (!active) return null;
+    const entry = active.manifestId ? $manifestsStore[active.manifestId] : undefined;
+    return {
+      number: (idx >= 0 ? idx : 0) + 1,
+      title: entry?.label || active.manifestId || undefined,
+    };
+  });
+  const effectiveManifestId = $derived(
+    settingsLayout !== '1x1' && workspace?.activeWindow?.manifestId
+      ? workspace.activeWindow.manifestId
+      : (manifestId ?? ''),
+  );
+
+  const panelToggle=(panel:Parameters<typeof controller.setPanelOpen>[0]|'compare',open:boolean)=>{
+    if(panel==='compare'){
+      showCompare=open;
+      if(open){
+        showCollection.set(false);showContents.set(false);showAnnotations.set(false);
+        showTools.set(false);showSearch.set(false);showMetadata.set(false);
+        showSettings.set(false);showLayers.set(false);
+      }
+      return;
+    }
+    if(open) showCompare=false;
+    controller.setPanelOpen(panel,open);
+  };
+  const handleWorkspaceCanvasChange=(detail:{id:string;canvasIndex:number})=>{
+    if(!workspace)return;
+    const prev=workspace.findWindow(detail.id)?.canvasIndex??0;
+    const delta=detail.canvasIndex-prev;
+    workspace.setWindowCanvasIndex(detail.id,detail.canvasIndex);
+    if(syncPages&&delta!==0){
+      workspace.stepOtherWindows(detail.id,delta,(id)=>{
+        const entry=$manifestsStore[id];
+        return Math.max(0,(entry?.canvases?.length??1)-1);
+      });
+    }
+  };
+  const handleWorkspaceViewportChange=(detail:{id:string;normalized:{x:number;y:number;w:number;h:number}})=>{
+    if(!syncZoom)return;
+    syncedViewport={sourceId:detail.id,normalized:detail.normalized,seq:++syncSeq};
+  };
+  const handleWorkspaceLayoutChange=(layout:WorkspaceLayoutPreset)=>{
+    if(layout===settingsLayout)return;
+    settingsLayout=layout;
+    if(layout==='1x1'){workspace=null;splitReadout='';return;}
+    workspace??=new WorkspaceStore(manifestId);
+    workspace.setLayoutPreset(layout);
+  };
   const openContents=(tab:'toc'|'transcript')=>{contentsTab=tab;panelToggle('contents',true);};
   const requestCanvas=(index:number)=>{if(onbeforecanvaschange?.({canvasIndex:index})===false)return;controller.setCanvasByIndex(index);};
   const previousCanvas=()=>{const index=get(selectedCanvasIndex);requestCanvas(get(layoutMode)==='two-page'?Math.max(0,Math.floor(index/2)*2-2):index-1);};
@@ -144,6 +222,7 @@
   export function getZoom():number{return get(zoom)>0?Math.max(10,Math.round(get(zoom)*100)):100;}
   export function setZoom(percent:number):void{if(Number.isFinite(percent))stageRef?.setZoom?.(percent/100);}
   export function goHome():void{stageRef?.goHome?.();}
+  export function rotateBy(delta:number):void{controller.handleRotationChange({rotation:(get(rotation)+delta+360)%360});}
   export function zoomIn():void{stageRef?.zoomBy?.(1.2);}
   export function zoomOut():void{stageRef?.zoomBy?.(.8);}
   export function panTo(x:number,y:number):void{const box=getViewBox();if(box)setViewBox({x:x-box.w/2,y:y-box.h/2,w:box.w,h:box.h});}
@@ -168,7 +247,8 @@
   $effect.pre(()=>{viewportState.selectedCanvasIndex=$selectedCanvasIndex;});
   $effect(()=>{controller.emitEvent('annotationsChange',{annotations:$annotations});});
   $effect.pre(()=>{if(pluginsInitialized&&plugins===lastPluginsInput)return;pluginsInitialized=true;lastPluginsInput=plugins;viewerState.plugins.set([...corePlugins,...plugins]);});
-  $effect.pre(()=>viewerState.manifestId.set(manifestId??''));
+  $effect.pre(()=>viewerState.manifestId.set(effectiveManifestId));
+  $effect(()=>{if(settingsLayout!=='1x1'&&workspace?.activeWindow){const target=workspace.activeWindow.canvasIndex;if(target!==get(selectedCanvasIndex))controller.setCanvasByIndex(target);}});
   $effect(()=>{if(canvasIndex!==undefined&&canvasIndex!==get(selectedCanvasIndex))controller.setCanvasByIndex(canvasIndex);});
   $effect(()=>{const current=$selectedCanvasIndex;if(current!==lastCanvasIndex){lastCanvasIndex=current;oncanvaschange?.({canvasIndex:current});}});
   $effect(()=>{const collection=$collectionEntry;if(!collection?.json||manifestId!==collection.id)return;const first=findFirstManifestId(collection.json);if(first)manifestId=first;});
@@ -197,24 +277,33 @@
     </AVWorkspaceLayout>
   {:else}
   {#if chrome&&normalisedConfig.sidebar?.enabled!==false&&sidebarCollapsed}<button class="viewer__expand-sidebar" type="button" onclick={()=>sidebarCollapsed=false} aria-label={$t('viewer.stage.controls.expandSidebar')} title={$t('viewer.stage.controls.expandSidebar')}><ChevronsRight aria-hidden="true"/></button>{/if}
-  <div class="viewer__grid" class:viewer__grid--controls={chrome&&normalisedConfig.sidebar?.enabled!==false&&!sidebarCollapsed} class:viewer__grid--left={chrome&&$leftVisible&&!sidebarCollapsed} class:viewer__grid--nav-compact={chrome&&($leftVisible||narrow)&&!sidebarCollapsed&&!mobile} class:viewer__grid--sidebar-right={chrome&&normalisedConfig.sidebar?.position==='right'} class:viewer__grid--mobile={mobile}>
+  <div class="viewer__grid" class:viewer__grid--controls={chrome&&normalisedConfig.sidebar?.enabled!==false&&!sidebarCollapsed} class:viewer__grid--left={chrome&&leftPanelVisible&&!sidebarCollapsed} class:viewer__grid--nav-compact={chrome&&(leftPanelVisible||narrow)&&!sidebarCollapsed&&!mobile} class:viewer__grid--sidebar-right={chrome&&normalisedConfig.sidebar?.position==='right'} class:viewer__grid--mobile={mobile}>
     {#if chrome&&normalisedConfig.sidebar?.enabled!==false&&!sidebarCollapsed}
-      <aside class="viewer__control-rail" aria-label={$t('viewer.stage.controls.label')}><ViewerDock compact variant="sidebar" {mobile} iconOnly={$leftVisible||narrow} galleryActive={$showThumbnails} allowControls={toolbar??chrome} controlsActive={showControls} oncontrolstoggle={()=>showControls=!showControls} allowThumbnails={$allowThumbnails} allowCollection={$allowCollection} allowContents={$contentsAvailable} allowChapters={$contentsAvailable&&$avChaptersAvailable} allowTranscript={$contentsAvailable&&$avTranscriptAvailable} allowSearch={$allowSearch} allowMetadata={$allowMetadata} allowAnnotations={$allowAnnotations} allowTools={$allowTools} allowLayers={$allowLayers} allowSettings={normalisedConfig.showSettings!==false} showThumbnails={$showThumbnails} showCollection={$showCollection} showContents={$showContents} showSearch={$showSearch} showMetadata={$showMetadata} showAnnotations={$showAnnotations} showTools={$showTools} showLayers={$showLayers} showSettings={$showSettings} {showManifestManager} {contentsTab} oncollapse={()=>sidebarCollapsed=true} onmanifesttoggle={()=>showManifestManager=!showManifestManager} ongalleryopen={()=>panelToggle('thumbnails',!$showThumbnails)} oncontentsopen={openContents} onpanelToggle={(d)=>panelToggle(d.panel,d.open)}/></aside>
-      <LeftPanelStack visible={$leftVisible} redesigned {contentsTab} showCollection={$showCollection} showAnnotations={$showAnnotations} showTools={$showTools} showContents={$showContents} showSearch={$showSearch} showMetadata={$showMetadata} showSettings={$showSettings} showLayers={$showLayers} showThumbnails={$showThumbnails&&$thumbnailsInSidebar} leftPlugins={$pluginSlots.left} {pluginContext} onpanelToggle={(p,o)=>panelToggle(p,o)} oncollectionSelect={handleCollectionSelect} oncanvasSelect={(d)=>requestCanvas(d.index)} onviewall={()=>controller.setLayoutMode('gallery')}/>
+      <aside class="viewer__control-rail" aria-label={$t('viewer.stage.controls.label')}><ViewerDock compact variant="sidebar" {mobile} iconOnly={leftPanelVisible||narrow} galleryActive={$showThumbnails} allowControls={toolbar??chrome} controlsActive={showControls} oncontrolstoggle={()=>showControls=!showControls} allowThumbnails={$allowThumbnails} allowCollection={$allowCollection} allowContents={$contentsAvailable} allowChapters={$contentsAvailable&&$avChaptersAvailable} allowTranscript={$contentsAvailable&&$avTranscriptAvailable} allowSearch={$allowSearch} allowMetadata={$allowMetadata} allowAnnotations={$allowAnnotations} allowTools={$allowTools} allowLayers={$allowLayers} allowSettings={normalisedConfig.showSettings!==false} showThumbnails={$showThumbnails} showCollection={$showCollection} showContents={$showContents} showSearch={$showSearch} showMetadata={$showMetadata} showAnnotations={$showAnnotations} showTools={$showTools} showLayers={$showLayers} showSettings={$showSettings} {showCompare} {showManifestManager} {toolsModified} {layersModified} annotationCount={$annotations.length} {contentsTab} oncollapse={()=>sidebarCollapsed=true} oncomparetoggle={()=>panelToggle('compare',!showCompare)} onmanifesttoggle={()=>showManifestManager=!showManifestManager} ongalleryopen={()=>panelToggle('thumbnails',!$showThumbnails)} oncontentsopen={openContents} onpanelToggle={(d)=>panelToggle(d.panel,d.open)}/></aside>
+      <LeftPanelStack visible={leftPanelVisible} redesigned {contentsTab} {activePaneContext} showCollection={$showCollection} showAnnotations={$showAnnotations} showTools={$showTools} showContents={$showContents} showSearch={$showSearch} showMetadata={$showMetadata} showSettings={$showSettings} showLayers={$showLayers} showCompare={showCompare} showThumbnails={$showThumbnails&&$thumbnailsInSidebar} leftPlugins={$pluginSlots.left} {pluginContext} onpanelToggle={(p,o)=>panelToggle(p,o)} oncollectionSelect={handleCollectionSelect} oncanvasSelect={(d)=>requestCanvas(d.index)} onviewall={()=>controller.setLayoutMode('gallery')}/>
     {/if}
     {#if showManifestManager}<div class="viewer__manifest-overlay"><ManifestManager {workspace} onclose={()=>showManifestManager=false} onsingleload={(id)=>setManifest(id)}/></div>{/if}
-    <main class="stage stage--viewer" class:stage--joined-sidebar-left={chrome&&normalisedConfig.sidebar?.enabled!==false&&!sidebarCollapsed&&!$leftVisible&&normalisedConfig.sidebar?.position!=='right'} class:stage--joined-sidebar-right={chrome&&normalisedConfig.sidebar?.enabled!==false&&!sidebarCollapsed&&!$leftVisible&&normalisedConfig.sidebar?.position==='right'} aria-label={$t('viewer.stage.label')}>
+    <main class="stage stage--viewer" class:stage--joined-sidebar-left={chrome&&normalisedConfig.sidebar?.enabled!==false&&!sidebarCollapsed&&!leftPanelVisible&&normalisedConfig.sidebar?.position!=='right'} class:stage--joined-sidebar-right={chrome&&normalisedConfig.sidebar?.enabled!==false&&!sidebarCollapsed&&!leftPanelVisible&&normalisedConfig.sidebar?.position==='right'} aria-label={$t('viewer.stage.label')}>
       {#if inlineFullscreen}<button class="viewer__fullscreen-btn viewer__fullscreen-btn--floating" type="button" onclick={()=>fullscreenController.toggle()} aria-label={isFullscreen?$t('viewer.stage.controls.closeFullscreen'):$t('viewer.stage.controls.enterFullscreen')} title={isFullscreen?$t('viewer.stage.controls.closeFullscreen'):$t('viewer.stage.controls.enterFullscreen')}>{#if isFullscreen}<Shrink aria-hidden="true"/>{:else}<Expand aria-hidden="true"/>{/if}</button>{/if}
       {#if settingsLayout==='1x1'}
       <div class="stage__primary stage__viewer-frame">
-      {#if $layoutMode==='gallery'}<StageGalleryView canvases={$canvases} thumbnails={$canvasThumbnails} selectedCanvasIndex={$selectedCanvasIndex} onselect={(d)=>{if(onbeforecanvaschange?.({canvasIndex:d.index})===false)return;controller.setCanvasByIndex(d.index);controller.setLayoutMode('single');}}/>
+      {#if $layoutMode==='gallery'}<StageGalleryView canvases={$canvases} thumbnails={$canvasThumbnails} selectedCanvasIndex={$selectedCanvasIndex} onselect={(d)=>{if(onbeforecanvaschange?.({canvasIndex:d.index})===false)return;controller.setCanvasByIndex(d.index);controller.setLayoutMode('single');}} onback={()=>controller.setLayoutMode('single')}/>
       {:else}<Stage bind:this={stageRef} bind:canZoom rendererComponent={$rendererComponent} {avController} mediaSource={$mediaSource} annotations={annotationOverlay?$overlayAnnotations:[]} highlightIds={$highlightIds} activeAnnotationId={$activeAnnotationId} hoverAnnotationId={$hoverAnnotationId} overlayPlugins={$pluginSlots.overlay} {pluginContext} isFetching={$manifestEntry?.isFetching??false} error={$manifestEntry?.error??''} imageFilters={$imageFilters} mediaType={$mediaType} viewerConfig={normalisedConfig} fillHeight={!chrome} showDock={false} allowThumbnails={$allowThumbnails} allowSearch={$allowSearch} allowMetadata={$allowMetadata} allowAnnotations={$allowAnnotations} allowTools={$allowTools} allowLayers={$allowLayers} allowSettings={normalisedConfig.showSettings!==false} allowContents={$contentsAvailable} showThumbnails={$showThumbnails} showContents={$showContents} showSearch={$showSearch} showMetadata={$showMetadata} showAnnotations={$showAnnotations} showTools={$showTools} showLayers={$showLayers} layers={$mediaSources} layerOpacities={$layerOpacities} {rendererHandlers} rotation={$rotation} initialViewBox={initialViewState.viewBox} layoutMode={$layoutMode} activeLayoutImages={$activeLayoutImages} onviewboxchange={controller.handleViewBoxChange} onzoomchange={controller.handleZoomChange} onrotationchange={controller.handleRotationChange} onpaneltoggle={(d)=>panelToggle(d.panel,d.open)} onrendererready={(d)=>controller.emitEvent('rendererReady',d)} onstageresize={(d)=>controller.emitEvent('stageResize',d)}/>{/if}
-      {#if (toolbar??chrome)&&showControls&&$layoutMode!=='gallery'}<StageToolbar {canZoom} hasSource={Boolean($mediaSource)} placement="below" mediaType={$mediaType} selectedCanvasIndex={$selectedCanvasIndex} totalCanvases={$canvases.length} zoomPercent={getZoom()} rotation={$rotation} onhome={()=>stageRef?.goHome?.()} onzoomIn={zoomIn} onzoomOut={zoomOut} onsetZoomPercent={(d)=>setZoom(d.percent)} onrotate={controller.handleRotationChange} onsetCanvasIndex={(d)=>requestCanvas(d.index)} onprevCanvas={previousCanvas} onnextCanvas={nextCanvas}/>{/if}
+      {#if (toolbar??chrome)&&showControls&&$layoutMode!=='gallery'}<StageToolbar {canZoom} hasSource={Boolean($mediaSource)} placement="below" mediaType={$mediaType} selectedCanvasIndex={$selectedCanvasIndex} totalCanvases={$canvases.length} zoomPercent={getZoom()} rotation={$rotation} layoutMode={$layoutMode} onlayoutModeChange={(mode)=>controller.setLayoutMode(mode)} onhome={()=>stageRef?.goHome?.()} onzoomIn={zoomIn} onzoomOut={zoomOut} onsetZoomPercent={(d)=>setZoom(d.percent)} onrotate={controller.handleRotationChange} onsetCanvasIndex={(d)=>requestCanvas(d.index)} onprevCanvas={previousCanvas} onnextCanvas={nextCanvas}/>{/if}
       {#if chrome&&$allowThumbnails&&$showThumbnails&&!$thumbnailsInSidebar&&$layoutMode!=='gallery'}<GalleryStrip canvases={$canvases} canvasThumbnails={$canvasThumbnails} selectedCanvasIndex={$selectedCanvasIndex} oncanvasSelect={(d)=>requestCanvas(d.index)} onviewall={()=>controller.setLayoutMode('gallery')}/>{/if}
       </div>
       {#if $pluginSlots.bottom.length}<div class="stage__bottom"><PluginSlot slot="bottom" plugins={$pluginSlots.bottom} context={pluginContext}/></div>{/if}
       {:else if workspace}
-        <GridContainer node={workspace.layout} activeWindowId={workspace.activeWindowId} onfocuswindow={(id)=>workspace?.setActiveWindow(id)} onmovewindow={(d)=>workspace?.moveWindow(d.id,d.direction)} onclosewindow={(id)=>{workspace?.closeWindow(id);if(workspace?.layout.type==='window'){settingsLayout='1x1';workspace=null;}}} onloadmanifest={(d)=>{workspace?.setWindowManifest(d.id,d.manifestId);workspace?.setActiveWindow(d.id);}} oncanvaschange={(d)=>workspace?.setWindowCanvasIndex(d.id,d.canvasIndex)} onresizesplit={(d)=>workspace?.updateSplitSizes(d.targetId,d.sizes)} onopenmanifestmanager={(id)=>{workspace?.setActiveWindow(id);showManifestManager=true;}}/>
+        <div class="stage__workspace-shell">
+          <CompareToolbar activeLayout={settingsLayout} {syncZoom} {syncPages} {splitReadout} onlayoutchange={handleWorkspaceLayoutChange} onsynczoomtoggle={()=>syncZoom=!syncZoom} onsyncpagestoggle={()=>syncPages=!syncPages} onswappanes={()=>workspace?.swapPrimaryWindows()}/>
+          <div class="stage__workspace-body">
+            {#if settingsLayout==='curtain'&&workspace.windows.length>=2}
+              <CurtainCompareView primaryWindow={workspace.windows[0]} secondaryWindow={workspace.windows[1]} activeWindowId={workspace.activeWindowId} onfocuswindow={(id)=>workspace?.setActiveWindow(id)} onloadmanifest={(d)=>{workspace?.setWindowManifest(d.id,d.manifestId);workspace?.setActiveWindow(d.id);}} oncanvaschange={handleWorkspaceCanvasChange} onopenmanifestmanager={(id)=>{workspace?.setActiveWindow(id);showManifestManager=true;}}/>
+            {:else}
+              <GridContainer node={workspace.layout} activeWindowId={workspace.activeWindowId} {syncedViewport} onfocuswindow={(id)=>workspace?.setActiveWindow(id)} onmovewindow={(d)=>workspace?.moveWindow(d.id,d.direction)} onclosewindow={(id)=>{workspace?.closeWindow(id);if(workspace?.layout.type==='window'){settingsLayout='1x1';workspace=null;splitReadout='';}}} onsplitwindow={(d)=>workspace?.splitWindow(d.id,d.orientation)} onmaximizewindow={(id)=>{const win=workspace?.findWindow(id);if(win?.manifestId)manifestId=win.manifestId;settingsLayout='1x1';workspace=null;splitReadout='';}} onloadmanifest={(d)=>{workspace?.setWindowManifest(d.id,d.manifestId);workspace?.setActiveWindow(d.id);}} oncanvaschange={handleWorkspaceCanvasChange} onresizesplit={(d)=>workspace?.updateSplitSizes(d.targetId,d.sizes)} onresizestate={(d)=>{splitReadout=d.active?`${d.primaryPercent}% / ${d.secondaryPercent}%`:'';}} onopenmanifestmanager={(id)=>{workspace?.setActiveWindow(id);showManifestManager=true;}} onviewportchange={handleWorkspaceViewportChange}/>
+            {/if}
+          </div>
+        </div>
       {/if}
     </main>
     {#if chrome&&$pluginSlots.right.length}<aside class="panel-stack panel-stack--right"><PluginSlot slot="right" plugins={$pluginSlots.right} context={pluginContext}/></aside>{/if}
@@ -236,13 +325,30 @@
     border-width: 1px;
     border-style: solid;
     border-radius: 0;
-    font-family: sans-serif;
+    font-family: var(--viewer-font-sans, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif);
     font-size: 16px;
     font-style: normal;
     font-weight: 400;
     line-height: normal;
     text-align: left;
     container: mango-viewer / size;
+  }
+
+  .stage__workspace-shell {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    min-width: 0;
+  }
+
+  .stage__workspace-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+    padding: 8px;
+    box-sizing: border-box;
   }
 
   .viewer__top-row {
@@ -645,7 +751,24 @@
       padding-top: 12px;
     }
 
-    .viewer__top-row {
+    .stage__workspace-shell {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    min-width: 0;
+  }
+
+  .stage__workspace-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+    padding: 8px;
+    box-sizing: border-box;
+  }
+
+  .viewer__top-row {
       align-items: center;
       gap: 8px;
       padding-inline: 12px;

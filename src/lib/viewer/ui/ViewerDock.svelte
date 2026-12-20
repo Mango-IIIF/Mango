@@ -49,6 +49,9 @@
     showSettings?: boolean;
     showCompare?: boolean;
     showManifestManager?: boolean;
+    toolsModified?: boolean;
+    layersModified?: boolean;
+    annotationCount?: number;
     multiView?: boolean;
     allowLayers?: boolean;
     showLayers?: boolean;
@@ -93,6 +96,9 @@
     showSettings = false,
     showCompare = false,
     showManifestManager = false,
+    toolsModified = false,
+    layersModified = false,
+    annotationCount = 0,
     multiView = false,
     compact = false,
     variant = 'legacy',
@@ -111,8 +117,7 @@
     onpanelToggle = undefined,
   }: Props = $props();
 
-  // Comparison remains implemented, but is not ready to expose in the viewer yet.
-  const SHOW_COMPARISON_CONTROL = false;
+  const SHOW_COMPARISON_CONTROL = true;
 </script>
 
 {#if variant === 'sidebar' && !mobile}
@@ -206,6 +211,9 @@
           >
             <MessageSquare aria-hidden="true" />
             <span>{$t('workspace.sidebar.annotations')}</span>
+            {#if annotationCount > 0}
+              <span class="viewer-sidebar__count" aria-hidden="true">{annotationCount}</span>
+            {/if}
           </button>
         {/if}
         {#if allowChapters}
@@ -251,6 +259,9 @@
           >
             <ScanEye aria-hidden="true" />
             <span>{$t('workspace.sidebar.imageLayers')}</span>
+            {#if layersModified}
+              <span class="viewer-sidebar__dot" aria-hidden="true"></span>
+            {/if}
           </button>
         </div>
       </div>
@@ -283,6 +294,9 @@
           >
             <Hammer aria-hidden="true" />
             <span>{$t('workspace.sidebar.tools')}</span>
+            {#if toolsModified}
+              <span class="viewer-sidebar__dot" aria-hidden="true"></span>
+            {/if}
           </button>
         {/if}
         {#if allowSettings}
@@ -898,6 +912,7 @@
 
   .viewer-sidebar__button,
   .viewer-sidebar__collapse {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 9px;
@@ -980,6 +995,39 @@
   .viewer-sidebar__button:disabled {
     opacity: 0.38;
     cursor: not-allowed;
+  }
+
+  .viewer-sidebar__dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--viewer-accent-2, #5cc2eb);
+    margin-left: auto;
+    flex: none;
+  }
+
+  .viewer-sidebar__count {
+    margin-left: auto;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--viewer-well-bg);
+    color: var(--viewer-muted);
+    font-size: 10.5px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.4;
+    flex: none;
+  }
+
+  .viewer-sidebar--icon-only .viewer-sidebar__dot {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    margin-left: 0;
+  }
+
+  .viewer-sidebar--icon-only .viewer-sidebar__count {
+    display: none;
   }
 
   .viewer-sidebar__collapse {

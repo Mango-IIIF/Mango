@@ -113,7 +113,8 @@
         "effects": "特殊効果",
         "invert": "ネガ反転",
         "grayscale": "グレースケール",
-        "reset": "リセット"
+        "reset": "リセット",
+        "resetFilter": "{label}をリセット"
       },
       "search": {
         "label": "検索パネル",
@@ -144,7 +145,9 @@
         "title": "レイヤー",
         "close": "レイヤーを閉じる",
         "baseImage": "ベース画像",
-        "layerNumber": "レイヤー {number}"
+        "layerNumber": "レイヤー {number}",
+        "solo": "単独",
+        "showOnly": "{name}のみ表示"
       }
     },
     "stage": {
@@ -219,7 +222,16 @@
       "canvasAlt": "キャンバス {index}",
       "page": "ページ {n}: {label}",
       "pages": "ページ",
-      "viewAll": "全 {count} ページを表示"
+      "viewAll": "全 {count} ページを表示",
+      "scrubPages": "ページをスクラブ",
+      "scrollLeft": "サムネイルを左へスクロール",
+      "scrollRight": "サムネイルを右へスクロール",
+      "collapseStrip": "サムネイル帯を折りたたむ",
+      "expandStrip": "サムネイル帯を展開",
+      "backToViewer": "ビューアーに戻る",
+      "filterPlaceholder": "ページを絞り込み…",
+      "filterLabel": "ページを絞り込み",
+      "noMatches": "一致するページがありません。"
     },
     "dock": {
       "gallery": "G",
@@ -276,7 +288,12 @@
       "pageNumber": "ページ番号",
       "replaceManifest": "マニフェストを置換",
       "previousCanvas": "前のキャンバス",
-      "nextCanvas": "次のキャンバス"
+      "nextCanvas": "次のキャンバス",
+      "closeWindow": "ウィンドウを閉じる",
+      "splitWindow": "ウィンドウを分割",
+      "maximizeWindow": "単一ビューに集中",
+      "swapWindow": "ウィンドウ位置を入れ替え",
+      "resetSplit": "ダブルクリックで分割をリセット"
     },
     "emptySlot": {
       "dropZone": "ここにマニフェストをドロップ",
@@ -305,7 +322,16 @@
       "oneByTwoAnnouncement": "1×2スプリット表示が有効になりました",
       "grid": "グリッド",
       "gridAria": "グリッド比較表示",
-      "gridAnnouncement": "グリッド表示が有効になりました"
+      "gridAnnouncement": "グリッド表示が有効になりました",
+      "curtain": "カーテンスワイプ",
+      "curtainAria": "カーテンスワイプ比較、2つの重ね合わせビュー",
+      "curtainAnnouncement": "カーテンスワイプ比較を選択しました",
+      "syncZoom": "ズームを同期",
+      "syncPages": "ページを同期",
+      "swapPanes": "ペインを入れ替え",
+      "exitCompare": "比較を終了",
+      "curtainHandle": "ドラッグしてビューを比較",
+      "inspectingPane": "ペイン {number}"
     },
     "manifestManager": {
       "ariaLabel": "IIIFマニフェストマネージャー",
