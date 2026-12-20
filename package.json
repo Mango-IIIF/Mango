@@ -75,7 +75,9 @@
     "i18n:check": "tsx src/locales/check-locales.ts",
     "format": "prettier --write .",
     "test": "vitest run --config vitest.config.ts",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "storybook": "npm --workspace @mango-iiif/storybook run dev",
+    "build:storybook": "npm --workspace @mango-iiif/storybook run build"
   },
   "peerDependencies": {
     "svelte": "^5.0.0"
