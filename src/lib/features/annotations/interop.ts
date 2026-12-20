@@ -73,6 +73,17 @@ const toPresentation3Target = (target: unknown): unknown => {
       entry.type = stripPrefix(entry['@type']);
     }
     if (
+      entry.type === 'ImageApiSelector' &&
+      typeof entry.region === 'string' &&
+      /^\d+(?:\.\d+)?,\d+(?:\.\d+)?,\d+(?:\.\d+)?,\d+(?:\.\d+)?$/.test(entry.region.trim())
+    ) {
+      return {
+        type: 'FragmentSelector',
+        conformsTo: MEDIA_FRAGMENTS,
+        value: `xywh=${entry.region.trim()}`,
+      };
+    }
+    if (
       entry.type === 'FragmentSelector' &&
       !entry.conformsTo &&
       typeof entry.value === 'string' &&

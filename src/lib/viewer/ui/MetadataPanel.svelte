@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { readable } from 'svelte/store';
   import { getViewerContext } from '../context';
   import { t } from '../../core/i18n';
 
@@ -39,6 +40,9 @@
     manifestProviders,
     manifestGeoLocation,
   } = viewer.derived;
+  const manifestHomepages = viewer.derived.manifestHomepages ?? readable([]);
+  const manifestSeeAlso = viewer.derived.manifestSeeAlso ?? readable([]);
+  const manifestRenderings = viewer.derived.manifestRenderings ?? readable([]);
 
   let mapElement: HTMLDivElement;
   let map: OlMap | undefined;
@@ -202,6 +206,63 @@
         </div>
       </div>
     {/if}
+    {#if $manifestHomepages.length > 0}
+      <div class="metadata__block">
+        <div class="metadata__block-title">
+          {$t('viewer.panels.metadata.homepage')}
+        </div>
+        <div class="metadata__links">
+          {#each $manifestHomepages as page (page.id)}
+            <a
+              class="metadata__link"
+              href={page.id}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {page.label || page.id}
+            </a>
+          {/each}
+        </div>
+      </div>
+    {/if}
+    {#if $manifestRenderings.length > 0}
+      <div class="metadata__block">
+        <div class="metadata__block-title">
+          {$t('viewer.panels.metadata.rendering')}
+        </div>
+        <div class="metadata__links">
+          {#each $manifestRenderings as item (item.id)}
+            <a
+              class="metadata__link"
+              href={item.id}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {item.label || item.id}{#if item.format} ({item.format}){/if}
+            </a>
+          {/each}
+        </div>
+      </div>
+    {/if}
+    {#if $manifestSeeAlso.length > 0}
+      <div class="metadata__block">
+        <div class="metadata__block-title">
+          {$t('viewer.panels.metadata.seeAlso')}
+        </div>
+        <div class="metadata__links">
+          {#each $manifestSeeAlso as item (item.id)}
+            <a
+              class="metadata__link"
+              href={item.id}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {item.label || item.id}{#if item.format} ({item.format}){/if}
+            </a>
+          {/each}
+        </div>
+      </div>
+    {/if}
     {#if $manifestMetadata.length > 0}
       <dl class="metadata__list">
         {#each $manifestMetadata as item}
@@ -211,7 +272,7 @@
           </dd>
         {/each}
       </dl>
-    {:else if !$manifestDescription && !$manifestAttribution.value && !$manifestLicence}
+    {:else if !$manifestDescription && !$manifestAttribution.value && !$manifestLicence && $manifestProviders.length === 0 && !$manifestGeoLocation && $manifestHomepages.length === 0 && $manifestRenderings.length === 0 && $manifestSeeAlso.length === 0}
       <div class="panel__empty">
         {$t('viewer.panels.metadata.empty')}
       </div>
@@ -255,6 +316,13 @@
   }
 
   .metadata__block-value {
+    font-size: 12px;
+    color: var(--viewer-text);
+  }
+
+  .metadata__links {
+    display: grid;
+    gap: 4px;
     font-size: 12px;
     color: var(--viewer-text);
   }

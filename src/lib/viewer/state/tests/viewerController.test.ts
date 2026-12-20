@@ -1,7 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { get } from 'svelte/store';
+import * as manifesto from 'manifesto.js';
 import { DEFAULT_IMAGE_FILTERS } from '../../../core/types/filters';
-import { resetManifestScopedState } from '../viewerController';
+import { manifestsStore } from '../../../core/state/manifests';
+import { createViewerController, resetManifestScopedState } from '../viewerController';
+import { createViewerDerived } from '../viewerDerived';
 import { createViewerState } from '../viewerState';
 
 describe('viewerController manifest transitions', () => {
@@ -71,5 +74,79 @@ describe('viewerController manifest transitions', () => {
     expect(get(state.layoutMode)).toBe('two-page');
     expect(get(state.rotation)).toBe(180);
     expect(get(state.viewBox)).toEqual(initialViewBox);
+  });
+});
+
+describe('viewerController start canvas (0202-start-canvas)', () => {
+  afterEach(() => {
+    manifestsStore.set({});
+  });
+
+  const makeStartManifest = (id: string) => ({
+    '@context': 'http://iiif.io/api/presentation/3/context.json',
+    id,
+    type: 'Manifest',
+    label: { en: ['Start canvas book'] },
+    start: { id: `${id}/canvas/p2`, type: 'Canvas' },
+    items: [
+      { id: `${id}/canvas/p1`, type: 'Canvas', width: 1000, height: 1500, items: [] },
+      { id: `${id}/canvas/p2`, type: 'Canvas', width: 1000, height: 1500, items: [] },
+    ],
+  });
+
+  it('selects the manifest start canvas when no explicit initialCanvasIndex is given', () => {
+    const manifestId = 'https://example.org/start-book';
+    const json = makeStartManifest(manifestId);
+    const parsed = manifesto.parseManifest(json);
+    manifestsStore.set({
+      [manifestId]: {
+        id: manifestId,
+        json,
+        manifesto: parsed,
+        resourceType: 'manifest',
+        canvases: [
+          { id: `${manifestId}/canvas/p1`, index: 0 },
+          { id: `${manifestId}/canvas/p2`, index: 1 },
+        ],
+        isFetching: false,
+      },
+    });
+
+    const state = createViewerState({ manifestId });
+    const derived = createViewerDerived(state);
+    const controller = createViewerController({ state, derived, dispatch: () => undefined });
+
+    expect(get(state.selectedCanvasIndex)).toBe(1);
+    controller.destroy();
+  });
+
+  it('keeps an explicit config.initialCanvasIndex over manifest.start', () => {
+    const manifestId = 'https://example.org/start-book-override';
+    const json = makeStartManifest(manifestId);
+    const parsed = manifesto.parseManifest(json);
+    manifestsStore.set({
+      [manifestId]: {
+        id: manifestId,
+        json,
+        manifesto: parsed,
+        resourceType: 'manifest',
+        canvases: [
+          { id: `${manifestId}/canvas/p1`, index: 0 },
+          { id: `${manifestId}/canvas/p2`, index: 1 },
+        ],
+        isFetching: false,
+      },
+    });
+
+    const state = createViewerState({
+      manifestId,
+      config: { initialCanvasIndex: 0 },
+      selectedCanvasIndex: 0,
+    });
+    const derived = createViewerDerived(state);
+    const controller = createViewerController({ state, derived, dispatch: () => undefined });
+
+    expect(get(state.selectedCanvasIndex)).toBe(0);
+    controller.destroy();
   });
 });

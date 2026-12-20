@@ -24,13 +24,20 @@ import {
   resolveManifestTitle,
   resolveMetadataItems,
   resolveManifestProviders,
+  resolveManifestHomepages,
+  resolveManifestSeeAlso,
+  resolveManifestRenderings,
   resolveManifestGeoLocation,
   type ManifestAttribution,
   type ManifestMetadataItem,
   type ManifestProvider,
+  type ManifestLinkResource,
   type ManifestGeoLocation,
 } from "../iiif/manifestMetadata";
-import { resolveCanvasThumbnail } from "../iiif/thumbnails";
+import {
+  resolveCanvasThumbnail,
+  resolveManifestThumbnail,
+} from "../iiif/thumbnails";
 import type { ViewerStateStores } from "./viewerState";
 import {
   createViewerAV,
@@ -100,6 +107,10 @@ export type ViewerDerivedStores = {
   manifestLicence: Readable<string>;
   manifestMetadata: Readable<ManifestMetadataItem[]>;
   manifestProviders: Readable<ManifestProvider[]>;
+  manifestHomepages: Readable<ManifestLinkResource[]>;
+  manifestSeeAlso: Readable<ManifestLinkResource[]>;
+  manifestRenderings: Readable<ManifestLinkResource[]>;
+  manifestThumbnail: Readable<string | null>;
   manifestGeoLocation: Readable<ManifestGeoLocation | null>;
   uiLocale: Readable<string>;
   metadataLocale: Readable<string>;
@@ -272,8 +283,8 @@ export const createViewerDerived = (
   );
 
   const mediaSources = derived(
-    [manifestEntry, canvases, state.selectedCanvasIndex, av.manifest],
-    ([entry, list, index, avManifest]) => {
+    [manifestEntry, canvases, state.selectedCanvasIndex, av.manifest, metadataLocale],
+    ([entry, list, index, avManifest, locale]) => {
       if (!entry?.manifesto || list.length === 0) return [];
       const canvas = list[index];
       const avCanvas = avManifest?.canvases.find(
@@ -284,20 +295,20 @@ export const createViewerDerived = (
           toViewerMediaSource(source, avCanvas),
         );
       }
-      const resolved = resolveMedia(entry.manifesto, canvas?.id, index);
+      const resolved = resolveMedia(entry.manifesto, canvas?.id, index, locale);
       return resolved.primary ? [resolved.primary, ...resolved.alternates] : [];
     },
   );
 
   const activeLayoutImages = derived(
-    [manifestEntry, canvases, state.selectedCanvasIndex, state.layoutMode],
-    ([entry, list, index, layoutMode]) => {
+    [manifestEntry, canvases, state.selectedCanvasIndex, state.layoutMode, metadataLocale],
+    ([entry, list, index, layoutMode, locale]) => {
       if (!entry?.manifesto || list.length === 0) return [];
 
       const getCanvasImage = (canvasIndex: number) => {
         const canvas = list[canvasIndex];
         if (!canvas) return null;
-        const resolved = resolveMedia(entry.manifesto, canvas.id, canvasIndex);
+        const resolved = resolveMedia(entry.manifesto, canvas.id, canvasIndex, locale);
         if (!resolved.primary) return null;
         return {
           source: resolved.primary,
@@ -579,6 +590,28 @@ export const createViewerDerived = (
     },
   );
 
+  const manifestHomepages = derived(
+    [manifestEntry, metadataLocale],
+    ([entry, locale]) =>
+      resolveManifestHomepages(entry?.manifesto, entry?.json, locale),
+  );
+
+  const manifestSeeAlso = derived(
+    [manifestEntry, metadataLocale],
+    ([entry, locale]) =>
+      resolveManifestSeeAlso(entry?.manifesto, entry?.json, locale),
+  );
+
+  const manifestRenderings = derived(
+    [manifestEntry, metadataLocale],
+    ([entry, locale]) =>
+      resolveManifestRenderings(entry?.manifesto, entry?.json, locale),
+  );
+
+  const manifestThumbnail = derived(manifestEntry, (entry) =>
+    resolveManifestThumbnail(entry?.manifesto, entry?.json),
+  );
+
   const manifestGeoLocation = derived(
     [manifestEntry, metadataLocale],
     ([entry, locale]) =>
@@ -618,6 +651,10 @@ export const createViewerDerived = (
     manifestLicence,
     manifestMetadata,
     manifestProviders,
+    manifestHomepages,
+    manifestSeeAlso,
+    manifestRenderings,
+    manifestThumbnail,
     manifestGeoLocation,
     uiLocale,
     metadataLocale,

@@ -137,14 +137,19 @@
         "license": "Licence",
         "empty": "Aucune métadonnée de manifeste disponible.",
         "provider": "Ressource fournie par",
-        "resourceTitle": "Titre"
+        "resourceTitle": "Titre",
+        "homepage": "Page d'accueil",
+        "seeAlso": "Voir aussi",
+        "rendering": "Autres formats"
       },
       "layers": {
         "label": "Panneau des calques",
         "title": "Calques",
         "close": "Fermer les calques",
         "baseImage": "Image de base",
-        "layerNumber": "Calque {number}"
+        "layerNumber": "Calque {number}",
+        "solo": "Seul",
+        "showOnly": "Afficher uniquement {name}"
       }
     },
     "stage": {

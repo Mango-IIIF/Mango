@@ -2,6 +2,14 @@ import type { IIIFIdentifiable } from '../core/types/iiif';
 
 export type MediaType = 'image' | 'video' | 'audio' | 'pdf' | 'model';
 
+export type ImageRegion = {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  unit?: 'pixel' | 'percent';
+};
+
 export type MediaSource = {
   type: MediaType;
   id: string;
@@ -12,6 +20,9 @@ export type MediaSource = {
   duration?: number;
   poster?: string;
   label?: string;
+  rotation?: number;
+  mirror?: boolean;
+  region?: ImageRegion;
 };
 
 export type ResolvedMedia = {
@@ -75,12 +86,55 @@ const pickCanvas = (
   return canvases[0];
 };
 
+type ExtractedBodyEntry = {
+  body: unknown;
+  annotationSelector?: unknown;
+};
+
+const readProperty = (value: unknown, prop: string): unknown => {
+  if (!value || typeof value !== 'object') return undefined;
+  const obj = value as { getProperty?: (name: string) => unknown } & Record<string, unknown>;
+  if (typeof obj.getProperty === 'function') {
+    const val = obj.getProperty(prop);
+    if (val !== undefined) return val;
+  }
+  return obj[prop];
+};
+
+const unwrapChoiceBodies = (candidate: unknown): unknown[] => {
+  if (!candidate || typeof candidate !== 'object') return [];
+  const obj = candidate as {
+    getType?: () => string;
+    type?: string;
+    '@type'?: string;
+    items?: unknown[];
+    item?: unknown[];
+  };
+  const type = (typeof obj.getType === 'function' ? obj.getType() : obj.type ?? obj['@type'])
+    ?.toLowerCase();
+  if (type === 'choice' || type === 'oa:choice') {
+    const items = readProperty(candidate, 'items') ?? obj.items ?? obj.item;
+    if (Array.isArray(items) && items.length > 0) {
+      return items.flatMap(unwrapChoiceBodies);
+    }
+  }
+  return [candidate];
+};
+
 /**
- * Extracts media bodies from a canvas object
+ * Extracts media bodies from a canvas object along with any annotation-level selector.
  */
-const extractCanvasBodies = (canvas: unknown): unknown[] => {
-  const bodies: unknown[] = [];
-  if (!canvas || typeof canvas !== 'object') return bodies;
+const extractCanvasBodies = (canvas: unknown): ExtractedBodyEntry[] => {
+  const entries: ExtractedBodyEntry[] = [];
+  if (!canvas || typeof canvas !== 'object') return entries;
+
+  const pushBodies = (rawBodies: unknown, annotationSelector?: unknown) => {
+    for (const candidate of normaliseArray(rawBodies)) {
+      for (const body of unwrapChoiceBodies(candidate)) {
+        entries.push({ body, annotationSelector });
+      }
+    }
+  };
 
   const canvasObj = canvas as {
     getImages?: () => unknown[];
@@ -95,11 +149,12 @@ const extractCanvasBodies = (canvas: unknown): unknown[] => {
         getBody?: () => unknown | unknown[];
         getResource?: () => unknown;
       };
+      const annotationSelector = readProperty(image, 'selector');
       // For v3, getBody() returns the bodies
       if (typeof imageObj.getBody === 'function') {
         const imageBodies = imageObj.getBody();
         if (Array.isArray(imageBodies) && imageBodies.length > 0) {
-          bodies.push(...normaliseArray(imageBodies));
+          pushBodies(imageBodies, annotationSelector);
         }
       }
       
@@ -108,7 +163,7 @@ const extractCanvasBodies = (canvas: unknown): unknown[] => {
       if (typeof imageObj.getResource === 'function') {
         const resource = imageObj.getResource();
         if (resource) {
-          bodies.push(resource);
+          pushBodies(resource, annotationSelector);
         }
       }
     }
@@ -121,10 +176,11 @@ const extractCanvasBodies = (canvas: unknown): unknown[] => {
       const annotationObj = annotation as {
         getBody?: () => unknown | unknown[];
       };
+      const annotationSelector = readProperty(annotation, 'selector');
       if (typeof annotationObj.getBody === 'function') {
         const annoBodies = annotationObj.getBody();
         if (annoBodies) {
-          bodies.push(...normaliseArray(annoBodies));
+          pushBodies(annoBodies, annotationSelector);
         }
       }
     }
@@ -135,27 +191,29 @@ const extractCanvasBodies = (canvas: unknown): unknown[] => {
       items?: Array<{
         body?: unknown | unknown[];
         resource?: unknown;
+        selector?: unknown;
       }>;
     }>;
     images?: Array<{
       body?: unknown | unknown[];
       resource?: unknown;
+      selector?: unknown;
     }>;
   };
 
   for (const annotation of normaliseArray(plainCanvas.images)) {
-    if (annotation.body) bodies.push(...normaliseArray(annotation.body));
-    if (annotation.resource) bodies.push(annotation.resource);
+    if (annotation.body) pushBodies(annotation.body, annotation.selector);
+    if (annotation.resource) pushBodies(annotation.resource, annotation.selector);
   }
 
   for (const page of normaliseArray(plainCanvas.items)) {
     for (const annotation of normaliseArray(page?.items)) {
-      if (annotation.body) bodies.push(...normaliseArray(annotation.body));
-      if (annotation.resource) bodies.push(annotation.resource);
+      if (annotation.body) pushBodies(annotation.body, annotation.selector);
+      if (annotation.resource) pushBodies(annotation.resource, annotation.selector);
     }
   }
 
-  return bodies;
+  return entries;
 };
 
 /**
@@ -267,17 +325,207 @@ const guessMediaType = (body: unknown): MediaType | null => {
   return null;
 };
 
+const resolveLocalizedLabel = (
+  value: unknown,
+  locale = 'en',
+): string | undefined => {
+  if (value == null) return undefined;
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    return trimmed || undefined;
+  }
+  if (Array.isArray(value)) {
+    if (value.length === 0) return undefined;
+    const first = value[0];
+    if (first && typeof first === 'object' && ('value' in first || '@value' in first)) {
+      const baseLocale = locale.split('-')[0]?.toLowerCase() ?? locale.toLowerCase();
+      const lowerLocale = locale.toLowerCase();
+      const langOf = (entry: Record<string, unknown>) =>
+        String(entry.locale ?? entry.language ?? entry['@language'] ?? '').toLowerCase();
+      const records = value.filter(
+        (entry): entry is Record<string, unknown> => Boolean(entry && typeof entry === 'object'),
+      );
+      const match =
+        records.find((entry) => langOf(entry) === lowerLocale) ??
+        records.find((entry) => langOf(entry) === baseLocale) ??
+        records.find((entry) => langOf(entry) === 'en') ??
+        records.find((entry) => !langOf(entry)) ??
+        records[0];
+      return resolveLocalizedLabel(match?.value ?? match?.['@value'], locale);
+    }
+    const joined = value
+      .map((entry) => resolveLocalizedLabel(entry, locale))
+      .filter((entry): entry is string => Boolean(entry))
+      .join(' ');
+    return joined || undefined;
+  }
+  if (typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    if ('value' in record || '@value' in record) {
+      return resolveLocalizedLabel(record.value ?? record['@value'], locale);
+    }
+    const baseLocale = locale.split('-')[0] ?? locale;
+    const candidate =
+      record[locale] ??
+      record[baseLocale] ??
+      record.en ??
+      record.none ??
+      record[Object.keys(record)[0] ?? ''];
+    return resolveLocalizedLabel(candidate, locale);
+  }
+  return undefined;
+};
+
+const parseRegionValue = (value: string): ImageRegion | undefined => {
+  const trimmed = value.trim();
+  if (!trimmed || trimmed === 'full' || trimmed === 'square') return undefined;
+  const isPercent = /^(?:pct|percent):/i.test(trimmed);
+  const coords = trimmed.replace(/^(?:pct|percent):/i, '').split(',').map(Number);
+  if (coords.length !== 4 || coords.some((n) => !Number.isFinite(n))) return undefined;
+  const [x, y, w, h] = coords;
+  if (w <= 0 || h <= 0) return undefined;
+  return { x, y, w, h, unit: isPercent ? 'percent' : 'pixel' };
+};
+
+const parseRotationValue = (
+  value: unknown,
+): { rotation?: number; mirror?: boolean } => {
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) return {};
+    const normalized = ((value % 360) + 360) % 360;
+    return normalized !== 0 ? { rotation: normalized } : {};
+  }
+  if (typeof value !== 'string') return {};
+  const trimmed = value.trim();
+  if (!trimmed) return {};
+  const mirror = trimmed.startsWith('!');
+  const numeric = Number(mirror ? trimmed.slice(1) : trimmed);
+  if (!Number.isFinite(numeric)) return mirror ? { mirror: true } : {};
+  const normalized = ((numeric % 360) + 360) % 360;
+  return {
+    ...(normalized !== 0 ? { rotation: normalized } : {}),
+    ...(mirror ? { mirror: true } : {}),
+  };
+};
+
+const extractImageApiParamsFromSelectors = (
+  selectors: unknown[],
+): { region?: ImageRegion; rotation?: number; mirror?: boolean } => {
+  let region: ImageRegion | undefined;
+  let rotation: number | undefined;
+  let mirror: boolean | undefined;
+
+  for (const selector of selectors) {
+    if (!selector || typeof selector !== 'object') continue;
+    const type = String(
+      readProperty(selector, 'type') ?? readProperty(selector, '@type') ?? '',
+    ).toLowerCase();
+
+    if (type === 'imageapiselector') {
+      const rawRegion = readProperty(selector, 'region');
+      if (typeof rawRegion === 'string' && !region) {
+        region = parseRegionValue(rawRegion);
+      }
+      const rawRotation = readProperty(selector, 'rotation');
+      if (rawRotation !== undefined && rotation === undefined && !mirror) {
+        const parsed = parseRotationValue(rawRotation);
+        if (parsed.rotation !== undefined) rotation = parsed.rotation;
+        if (parsed.mirror) mirror = true;
+      }
+    } else if (type === 'fragmentselector') {
+      const rawValue = readProperty(selector, 'value');
+      if (typeof rawValue === 'string' && !region) {
+        const match = rawValue.match(/(?:^|[#&])xywh=([^&]+)/i);
+        if (match) region = parseRegionValue(match[1]);
+      }
+    }
+  }
+
+  return {
+    ...(region ? { region } : {}),
+    ...(rotation !== undefined ? { rotation } : {}),
+    ...(mirror ? { mirror } : {}),
+  };
+};
+
+const extractImageApiParamsFromUrl = (
+  url: string,
+): { region?: ImageRegion; rotation?: number; mirror?: boolean } => {
+  const cleanUrl = url.split(/[?#]/, 1)[0] ?? '';
+  const match = cleanUrl.match(
+    /\/([^/]+)\/([^/]+)\/(!?\d+(?:\.\d+)?)\/[^/]+\.(?:jpg|jpeg|png|webp|tif|tiff|gif)$/i,
+  );
+  if (!match) return {};
+  const [, rawRegion, , rawRotation] = match;
+  const region = parseRegionValue(rawRegion);
+  const { rotation, mirror } = parseRotationValue(rawRotation);
+  return {
+    ...(region ? { region } : {}),
+    ...(rotation !== undefined ? { rotation } : {}),
+    ...(mirror ? { mirror } : {}),
+  };
+};
+
+const unwrapSpecificResource = (
+  body: unknown,
+  annotationSelector?: unknown,
+): {
+  resource: unknown;
+  specificId?: string;
+  specificLabel?: unknown;
+  selectors: unknown[];
+} => {
+  const selectors: unknown[] = [...normaliseArray(annotationSelector)];
+  if (!body || typeof body !== 'object') {
+    return { resource: body, selectors };
+  }
+  const bodyObj = body as { getType?: () => string; type?: string; '@type'?: string };
+  const rawType = (
+    typeof bodyObj.getType === 'function' ? bodyObj.getType() : bodyObj.type ?? bodyObj['@type']
+  )?.toLowerCase();
+
+  if (rawType === 'specificresource' || rawType === 'oa:specificresource') {
+    const source = readProperty(body, 'source');
+    const bodySelector = readProperty(body, 'selector');
+    if (bodySelector) selectors.push(...normaliseArray(bodySelector));
+    if (source) {
+      return {
+        resource: source,
+        specificId: readId(body),
+        specificLabel: readProperty(body, 'label'),
+        selectors,
+      };
+    }
+  }
+
+  const bodySelector = readProperty(body, 'selector');
+  if (bodySelector) selectors.push(...normaliseArray(bodySelector));
+  return { resource: body, selectors };
+};
+
 /**
  * Converts an IIIF body to a MediaSource
  */
-const toMediaSource = (body: unknown, canvas: unknown): MediaSource | null => {
+const toMediaSource = (
+  rawBody: unknown,
+  canvas: unknown,
+  locale = 'en',
+  annotationSelector?: unknown,
+): MediaSource | null => {
+  const {
+    resource: body,
+    specificId,
+    specificLabel,
+    selectors,
+  } = unwrapSpecificResource(rawBody, annotationSelector);
+
   const type = guessMediaType(body);
   if (!type) return null;
 
   const canvasId = typeof canvas === 'object' && canvas !== null
     ? (canvas as { id?: string }).id || readId(canvas as IIIFIdentifiable)
     : undefined;
-  const id = readId(body as IIIFIdentifiable) || canvasId || `media-${Math.random()}`;
+  const id = specificId || readId(body as IIIFIdentifiable) || canvasId || `media-${Math.random()}`;
   
   const bodyObj = body as {
     getFormat?: () => string;
@@ -327,13 +575,13 @@ const toMediaSource = (body: unknown, canvas: unknown): MediaSource | null => {
     }
   }
   
-  // Get label - for manifesto objects, there might be getLabel method
-  const labelData = typeof bodyObj.getProperty === 'function'
-    ? bodyObj.getProperty('label')
-    : bodyObj?.label;
-  const label = typeof labelData === 'object' && labelData !== null
-    ? ((labelData as Record<string, string[]>).en?.[0] ?? String(labelData))
-    : typeof labelData === 'string' ? labelData : undefined;
+  // Get label (preferring localized language map over hardcoded en)
+  const labelData =
+    specificLabel ??
+    (typeof bodyObj.getProperty === 'function'
+      ? bodyObj.getProperty('label')
+      : bodyObj?.label);
+  const label = resolveLocalizedLabel(labelData, locale);
     
   // Get poster/thumbnail
   const posterData = typeof bodyObj.getProperty === 'function'
@@ -346,6 +594,12 @@ const toMediaSource = (body: unknown, canvas: unknown): MediaSource | null => {
       : undefined;
 
   if (type === 'image') {
+    const bodyIdUrl = readId(body) ?? '';
+    const selectorParams = extractImageApiParamsFromSelectors(selectors);
+    const urlParams = extractImageApiParamsFromUrl(bodyIdUrl);
+    const region = selectorParams.region ?? urlParams.region;
+    const rotation = selectorParams.rotation ?? urlParams.rotation;
+    const mirror = selectorParams.mirror ?? urlParams.mirror;
     const serviceId = extractServiceId(body);
     if (serviceId) {
       return {
@@ -356,8 +610,25 @@ const toMediaSource = (body: unknown, canvas: unknown): MediaSource | null => {
         width,
         height,
         label,
+        ...(rotation !== undefined ? { rotation } : {}),
+        ...(mirror ? { mirror } : {}),
+        ...(region ? { region } : {}),
       };
     }
+
+    if (!bodyIdUrl) return null;
+    return {
+      type,
+      id,
+      src: bodyIdUrl,
+      format,
+      width,
+      height,
+      label,
+      ...(selectorParams.rotation !== undefined ? { rotation: selectorParams.rotation } : {}),
+      ...(selectorParams.mirror ? { mirror: selectorParams.mirror } : {}),
+      ...(selectorParams.region ? { region: selectorParams.region } : {}),
+    };
   }
 
   const src = readId(body);
@@ -379,18 +650,18 @@ const toMediaSource = (body: unknown, canvas: unknown): MediaSource | null => {
 /**
  * Resolves media sources from a canvas object
  */
-const resolveMediaFromCanvas = (canvas: unknown): ResolvedMedia => {
+const resolveMediaFromCanvas = (canvas: unknown, locale = 'en'): ResolvedMedia => {
   if (!canvas) return { primary: null, alternates: [] };
 
   let sources: MediaSource[] = [];
-  for (const body of extractCanvasBodies(canvas)) {
-    const source = toMediaSource(body, canvas);
+  for (const { body, annotationSelector } of extractCanvasBodies(canvas)) {
+    const source = toMediaSource(body, canvas, locale, annotationSelector);
     if (source) sources.push(source);
   }
 
   if (sources.length === 0) {
     sources = extractCanvasRenderings(canvas)
-      .map((rendering) => toMediaSource(rendering, canvas))
+      .map((rendering) => toMediaSource(rendering, canvas, locale))
       .filter((source): source is MediaSource => source !== null);
   }
 
@@ -406,8 +677,9 @@ export const resolveMedia = (
   manifestoObject: unknown,
   canvasId?: string,
   canvasIndex?: number,
+  locale = 'en',
 ): ResolvedMedia => {
   const canvas = pickCanvas(manifestoObject, canvasId, canvasIndex);
-  return resolveMediaFromCanvas(canvas);
+  return resolveMediaFromCanvas(canvas, locale);
 };
 

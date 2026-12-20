@@ -9,7 +9,7 @@
   import { t } from '../core/i18n';
   import type { ResolvedAnnotation } from '../iiif/annotationResolver';
   import { toCanvasOverlayItems } from '../features/annotations/overlayAdapter';
-  import type { TileSource, MediaSource } from '../iiif/mediaResolver';
+  import type { ImageRegion, TileSource, MediaSource } from '../iiif/mediaResolver';
   import type { ImageFilters } from '../core/types/filters';
   import type { ContentSize, ViewBox } from '../core/types/viewer';
   import type { ViewerConfig } from '../core/types/config';
@@ -838,6 +838,11 @@
         // which lands after this handler has run.
         callerFramedViewport = false;
         onviewerready?.({ viewer: viewer as OpenSeadragon.Viewer });
+        const openedBaseItem = viewer.world?.getItemAt(0);
+        const openedBaseTarget = targetItems[0];
+        if (openedBaseItem && openedBaseTarget?.region?.unit === 'percent') {
+          applyTargetTransforms(openedBaseItem, openedBaseTarget);
+        }
         setRotation(rotation);
         if (initialViewBox && !initialViewBoxApplied) {
           initialViewBoxApplied = true;
@@ -960,6 +965,48 @@
     width: number;
     isPrimary: boolean;
     opacity: number;
+    degrees?: number;
+    flipped?: boolean;
+    region?: ImageRegion;
+  };
+
+  const toClipRect = (
+    region: ImageRegion | undefined,
+    contentSize?: { x: number; y: number } | null,
+  ): OpenSeadragon.Rect | undefined => {
+    if (!region || !OpenSeadragonClass?.Rect) return undefined;
+    if (region.unit === 'percent') {
+      if (!contentSize || contentSize.x <= 0 || contentSize.y <= 0) return undefined;
+      return new OpenSeadragonClass.Rect(
+        (region.x / 100) * contentSize.x,
+        (region.y / 100) * contentSize.y,
+        (region.w / 100) * contentSize.x,
+        (region.h / 100) * contentSize.y,
+      );
+    }
+    return new OpenSeadragonClass.Rect(region.x, region.y, region.w, region.h);
+  };
+
+  const applyTargetTransforms = (
+    item: OpenSeadragon.TiledImage,
+    target: TargetItem,
+  ): void => {
+    const itemWithTransforms = item as OpenSeadragon.TiledImage & {
+      setRotation?: (degrees: number, immediately?: boolean) => void;
+      setFlip?: (flip: boolean) => void;
+      setClip?: (clip: OpenSeadragon.Rect | null) => void;
+      getContentSize?: () => { x: number; y: number };
+    };
+    if (target.degrees !== undefined && typeof itemWithTransforms.setRotation === 'function') {
+      itemWithTransforms.setRotation(target.degrees, true);
+    }
+    if (target.flipped && typeof itemWithTransforms.setFlip === 'function') {
+      itemWithTransforms.setFlip(true);
+    }
+    if (target.region && typeof itemWithTransforms.setClip === 'function') {
+      const clipRect = toClipRect(target.region, itemWithTransforms.getContentSize?.());
+      if (clipRect) itemWithTransforms.setClip(clipRect);
+    }
   };
 
   const compileTargetItems = (): TargetItem[] => {
@@ -1007,7 +1054,10 @@
           y,
           width: w,
           isPrimary: true,
-          opacity: primaryOpacity
+          opacity: primaryOpacity,
+          ...(img.source.rotation !== undefined ? { degrees: img.source.rotation } : {}),
+          ...(img.source.mirror ? { flipped: true } : {}),
+          ...(img.source.region ? { region: img.source.region } : {}),
         });
 
         // Add alternative layers
@@ -1024,7 +1074,10 @@
               y,
               width: w,
               isPrimary: false,
-              opacity: layerOpacity
+              opacity: layerOpacity,
+              ...(layer.rotation !== undefined ? { degrees: layer.rotation } : {}),
+              ...(layer.mirror ? { flipped: true } : {}),
+              ...(layer.region ? { region: layer.region } : {}),
             });
           }
         }
@@ -1045,7 +1098,10 @@
             y: 0,
             width: 1.0,
             isPrimary: i === 0,
-            opacity
+            opacity,
+            ...(layer.rotation !== undefined ? { degrees: layer.rotation } : {}),
+            ...(layer.mirror ? { flipped: true } : {}),
+            ...(layer.region ? { region: layer.region } : {}),
           });
         }
       } else if (tileSource) {
@@ -1113,7 +1169,20 @@
     pendingBaseTarget = null;
     openingBaseCustomId = target.customLayerId;
     baseImageLoaded = false;
-    viewer.open(target.tileSource);
+    const pixelClip =
+      target.region && target.region.unit !== 'percent'
+        ? toClipRect(target.region)
+        : undefined;
+    if (target.degrees !== undefined || target.flipped || pixelClip) {
+      viewer.open({
+        tileSource: target.tileSource,
+        ...(target.degrees !== undefined ? { degrees: target.degrees } : {}),
+        ...(target.flipped ? { flipped: true } : {}),
+        ...(pixelClip ? { clip: pixelClip } : {}),
+      } as unknown as OpenSeadragon.TileSourceOptions);
+    } else {
+      viewer.open(target.tileSource);
+    }
   };
 
   const openPendingBaseTarget = (): boolean => {
@@ -1167,6 +1236,7 @@
     if (baseItem && baseTarget) {
       tiledImageLayerIds.set(baseItem, baseTarget.customLayerId);
       baseItem.setOpacity(baseTarget.opacity);
+      applyTargetTransforms(baseItem, baseTarget);
       
       const bounds = baseItem.getBounds();
       if (bounds.x !== baseTarget.x || bounds.y !== baseTarget.y) {
@@ -1211,12 +1281,19 @@
 
         loadingLayerIds.add(target.customLayerId);
 
+        const pixelClip =
+          target.region && target.region.unit !== 'percent'
+            ? toClipRect(target.region)
+            : undefined;
         const options = {
           tileSource: target.tileSource,
           x: target.x,
           y: target.y,
           width: target.width,
           opacity: target.opacity,
+          ...(target.degrees !== undefined ? { degrees: target.degrees } : {}),
+          ...(target.flipped ? { flipped: true } : {}),
+          ...(pixelClip ? { clip: pixelClip } : {}),
           success: (event) => {
             loadingLayerIds.delete(target.customLayerId);
             const item = event.item;
@@ -1231,6 +1308,7 @@
             }
 
             item.setOpacity(matchingTarget.opacity);
+            applyTargetTransforms(item, matchingTarget);
             const pos = new OpenSeadragonClass.Point(matchingTarget.x, matchingTarget.y);
             item.setPosition(pos);
             item.setWidth(matchingTarget.width);

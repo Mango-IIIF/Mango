@@ -3,6 +3,10 @@ import {
   resolveManifestAttribution,
   resolveManifestDescription,
   resolveManifestGeoLocation,
+  resolveManifestHomepages,
+  resolveManifestRenderings,
+  resolveManifestSeeAlso,
+  resolveManifestStart,
   resolveManifestTitle,
   resolveMetadataItems,
 } from '../manifestMetadata';
@@ -114,5 +118,97 @@ describe('manifest metadata language maps', () => {
 
   it('returns null when the manifest has no navPlace point', () => {
     expect(resolveManifestGeoLocation(null, {}, 'en')).toBeNull();
+  });
+
+  it('resolves manifest-level homepage, seeAlso, and rendering links (0047, 0053, 0046)', () => {
+    const manifest = {
+      homepage: [
+        {
+          id: 'https://example.org/object/123',
+          type: 'Text',
+          label: { en: ['View on museum site'], fr: ['Voir sur le site du musée'] },
+          format: 'text/html',
+        },
+      ],
+      seeAlso: [
+        {
+          id: 'https://example.org/object/123.xml',
+          type: 'Dataset',
+          label: { en: ['MODS Metadata'] },
+          format: 'application/xml',
+          profile: 'http://www.loc.gov/standards/mods/v3/mods-3-6.xsd',
+        },
+      ],
+      rendering: [
+        {
+          id: 'https://example.org/object/123.pdf',
+          type: 'Text',
+          label: { en: ['Download as PDF'] },
+          format: 'application/pdf',
+        },
+      ],
+    };
+
+    expect(resolveManifestHomepages(undefined, manifest, 'fr')).toEqual([
+      {
+        id: 'https://example.org/object/123',
+        label: 'Voir sur le site du musée',
+        format: 'text/html',
+      },
+    ]);
+
+    expect(resolveManifestSeeAlso(undefined, manifest, 'en')).toEqual([
+      {
+        id: 'https://example.org/object/123.xml',
+        label: 'MODS Metadata',
+        format: 'application/xml',
+        profile: 'http://www.loc.gov/standards/mods/v3/mods-3-6.xsd',
+      },
+    ]);
+
+    expect(resolveManifestRenderings(undefined, manifest, 'en')).toEqual([
+      {
+        id: 'https://example.org/object/123.pdf',
+        label: 'Download as PDF',
+        format: 'application/pdf',
+      },
+    ]);
+  });
+
+  it('resolves Presentation 3 start canvas, SpecificResource start, and Presentation 2 startCanvas (0202, 0015)', () => {
+    expect(
+      resolveManifestStart(undefined, {
+        start: { id: 'https://example.org/canvas/p2', type: 'Canvas' },
+      }),
+    ).toEqual({ canvasId: 'https://example.org/canvas/p2' });
+
+    expect(
+      resolveManifestStart(undefined, {
+        start: {
+          type: 'SpecificResource',
+          source: 'https://example.org/canvas/p3',
+          selector: { type: 'PointSelector', t: 120.5 },
+        },
+      }),
+    ).toEqual({ canvasId: 'https://example.org/canvas/p3', time: 120.5 });
+
+    expect(
+      resolveManifestStart(undefined, {
+        start: {
+          type: 'SpecificResource',
+          source: { id: 'https://example.org/canvas/p4', type: 'Canvas' },
+          selector: { type: 'FragmentSelector', value: 'xywh=10,20,300,400' },
+        },
+      }),
+    ).toEqual({
+      canvasId: 'https://example.org/canvas/p4',
+      xywh: { x: 10, y: 20, w: 300, h: 400 },
+    });
+
+    expect(
+      resolveManifestStart(undefined, {
+        sequences: [{ startCanvas: 'https://example.org/v2/canvas/2' }],
+      }),
+    ).toEqual({ canvasId: 'https://example.org/v2/canvas/2' });
   });
 });

@@ -16,6 +16,7 @@ const GENERAL_VIEWER_KEYS = {
   showThumbnails: true,
   thumbnails: true,
   showCollection: true,
+  collection: true,
   showMetadata: true,
   showSearch: true,
   showAnnotations: true,

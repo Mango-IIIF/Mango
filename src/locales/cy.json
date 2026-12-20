@@ -137,14 +137,19 @@
         "license": "Trwydded",
         "empty": "Dim metadata maniffest ar gael.",
         "provider": "Adnodd wedi'i ddarparu gan",
-        "resourceTitle": "Teitl"
+        "resourceTitle": "Teitl",
+        "homepage": "Tudalen gartref",
+        "seeAlso": "Gweler hefyd",
+        "rendering": "Fformatau eraill"
       },
       "layers": {
         "label": "Panel haenau",
         "title": "Haenau",
         "close": "Cau haenau",
         "baseImage": "Delwedd Sylfaen",
-        "layerNumber": "Haen {number}"
+        "layerNumber": "Haen {number}",
+        "solo": "Yn unig",
+        "showOnly": "Dangos {name} yn unig"
       }
     },
     "stage": {

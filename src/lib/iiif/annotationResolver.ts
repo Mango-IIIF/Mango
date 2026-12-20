@@ -130,6 +130,128 @@ const readId = (value: unknown): string => {
   return '';
 };
 
+const asRecord = (value: unknown): Record<string, unknown> | null =>
+  value && typeof value === 'object' ? (value as Record<string, unknown>) : null;
+
+const normaliseList = (value: unknown): unknown[] =>
+  value == null ? [] : Array.isArray(value) ? value : [value];
+
+const readProp = (value: unknown, prop: string): unknown => {
+  const record = asRecord(value);
+  if (!record) return undefined;
+  const getter = record.getProperty;
+  if (typeof getter === 'function') {
+    const val = (getter as (name: string) => unknown).call(value, prop);
+    if (val !== undefined) return val;
+  }
+  return record[prop];
+};
+
+const stripFragmentAndQuery = (id: string): string =>
+  id.split('#')[0]?.split('?')[0] ?? id;
+
+const collectResourceIds = (resource: unknown, into: Set<string>, depth = 0): void => {
+  if (!resource || typeof resource !== 'object' || depth > 8) return;
+  const id = readId(resource);
+  if (id) into.add(stripFragmentAndQuery(id));
+
+  for (const service of normaliseList(readProp(resource, 'service'))) {
+    const serviceId = readId(service);
+    if (serviceId) into.add(stripFragmentAndQuery(serviceId));
+  }
+
+  const source = readProp(resource, 'source');
+  if (source) collectResourceIds(source, into, depth + 1);
+
+  for (const item of normaliseList(readProp(resource, 'items'))) {
+    collectResourceIds(item, into, depth + 1);
+  }
+};
+
+const collectCanvasPaintingResources = (canvas: unknown): unknown[] => {
+  if (!canvas || typeof canvas !== 'object') return [];
+  const resources: unknown[] = [];
+  const canvasObj = canvas as {
+    getContent?: () => unknown[];
+    getImages?: () => unknown[];
+    items?: Array<{ items?: unknown[] }>;
+    images?: unknown[];
+  };
+
+  const pushAnnotationAndBodies = (annotation: unknown) => {
+    if (!annotation || typeof annotation !== 'object') return;
+    resources.push(annotation);
+    const annoObj = annotation as {
+      getBody?: () => unknown | unknown[];
+      getResource?: () => unknown;
+    };
+    const bodies = [
+      ...(typeof annoObj.getBody === 'function' ? normaliseList(annoObj.getBody()) : []),
+      ...(typeof annoObj.getResource === 'function' ? normaliseList(annoObj.getResource()) : []),
+      ...normaliseList(readProp(annotation, 'body')),
+      ...normaliseList(readProp(annotation, 'resource')),
+    ];
+    for (const body of bodies) {
+      if (!body || typeof body !== 'object') continue;
+      resources.push(body);
+      const source = readProp(body, 'source');
+      if (source && typeof source === 'object') resources.push(source);
+      for (const item of normaliseList(readProp(body, 'items'))) {
+        if (item && typeof item === 'object') resources.push(item);
+      }
+    }
+  };
+
+  if (typeof canvasObj.getContent === 'function') {
+    for (const annotation of canvasObj.getContent()) pushAnnotationAndBodies(annotation);
+  }
+  if (typeof canvasObj.getImages === 'function') {
+    for (const annotation of canvasObj.getImages()) pushAnnotationAndBodies(annotation);
+  }
+  for (const page of normaliseList(canvasObj.items)) {
+    for (const annotation of normaliseList(asRecord(page)?.items)) {
+      pushAnnotationAndBodies(annotation);
+    }
+  }
+  for (const annotation of normaliseList(canvasObj.images)) {
+    pushAnnotationAndBodies(annotation);
+  }
+
+  return resources;
+};
+
+/**
+ * Collects every valid target IRI on a canvas: the canvas ID itself plus the
+ * IDs of its painting annotations, painted image/Choice bodies, and their
+ * Image API services (IIIF Cookbook recipe 0326).
+ */
+export const collectCanvasTargetIds = (canvas: unknown, canvasId?: string): Set<string> => {
+  const ids = new Set<string>();
+  if (canvasId) ids.add(stripFragmentAndQuery(canvasId));
+  const ownId = readId(canvas);
+  if (ownId) ids.add(stripFragmentAndQuery(ownId));
+  for (const resource of collectCanvasPaintingResources(canvas)) {
+    collectResourceIds(resource, ids);
+  }
+  return ids;
+};
+
+const collectNestedAnnotationEntries = (canvas: unknown): unknown[] => {
+  const entries: unknown[] = [];
+  for (const resource of collectCanvasPaintingResources(canvas)) {
+    const annos = readProp(resource, 'annotations');
+    if (annos) entries.push(...normaliseList(annos));
+  }
+  return entries;
+};
+
+const isAnnotationObject = (value: unknown): boolean => {
+  const record = asRecord(value);
+  if (!record) return false;
+  const type = String(record.type ?? record['@type'] ?? '').toLowerCase();
+  return type === 'annotation' || type === 'oa:annotation';
+};
+
 /**
  * Collects annotation items from an annotation page
  */
@@ -140,6 +262,7 @@ const collectAnnotationItems = (page: unknown): unknown[] => {
   // `/annotation/search?uri=` does. The annotations inside are ordinary ones,
   // so the only thing missing was the envelope.
   if (Array.isArray(page)) return page;
+  if (isAnnotationObject(page)) return [page];
   const pageObj = page as Record<string, unknown>;
   if (Array.isArray(pageObj.items)) return pageObj.items;
   if (Array.isArray(pageObj.resources)) return pageObj.resources;
@@ -176,6 +299,7 @@ const resolveAnnotation = (
   fallback: { value: number },
   provenance: AnnotationProvenance,
   manifestId?: string,
+  allowedTargetIds?: ReadonlySet<string>,
 ): ResolvedAnnotation | null => {
   if (!annotation || typeof annotation !== 'object') return null;
 
@@ -187,18 +311,22 @@ const resolveAnnotation = (
   // An annotation whose only target is another Canvas is not on this one. The
   // projection already prefers a target matching `canvasId`, so reaching here
   // with a different source means none of its targets matched. Annotations
-  // targeting the Manifest itself (without canvas geometry) are kept.
+  // targeting the Manifest itself (without canvas geometry) or a painted
+  // image/layer resource belonging to this Canvas (Cookbook 0326) are kept.
   if (canvasId) {
     const targetSource = resolved.document?.targets.find(
       (target) => target.path === resolved.targetPath,
     );
     const sourceId = targetSource?.source?.id ?? targetSource?.id;
-    const bare = sourceId?.split('#')[0]?.split('?')[0];
+    const bare = sourceId ? stripFragmentAndQuery(sourceId) : undefined;
     const hasGeometry = Boolean(
       resolved.rect || resolved.point || resolved.polygon || resolved.time,
     );
+    const targetsCanvasOrLayer = Boolean(
+      bare && (bare === canvasId || allowedTargetIds?.has(bare)),
+    );
     const targetsManifest = Boolean(manifestId && bare === manifestId && !hasGeometry);
-    if (bare && bare !== canvasId && !targetsManifest && (hasGeometry || sourceId !== canvasId)) {
+    if (bare && !targetsCanvasOrLayer && !targetsManifest && (hasGeometry || sourceId !== canvasId)) {
       return null;
     }
   }
@@ -292,6 +420,7 @@ export const getCanvasAnnotations = (
   };
   const resolvedCanvasId = canvasObj.id || canvasId;
   const manifestId = readId(manifestJson) || readId(manifestoObject) || undefined;
+  const allowedTargetIds = collectCanvasTargetIds(canvas, resolvedCanvasId);
 
   const results: ResolvedAnnotation[] = [];
   const seenIds = new Set<string>();
@@ -320,9 +449,33 @@ export const getCanvasAnnotations = (
 
       for (const annotation of items) {
         pushUnique(
-          resolveAnnotation(annotation, resolvedCanvasId, fallback, 'manifest', manifestId),
+          resolveAnnotation(
+            annotation,
+            resolvedCanvasId,
+            fallback,
+            'manifest',
+            manifestId,
+            allowedTargetIds,
+          ),
         );
       }
+    }
+  }
+
+  // Also check annotations attached directly to painting annotations or painted
+  // image/Choice bodies (IIIF Cookbook recipe 0326).
+  for (const entry of collectNestedAnnotationEntries(canvas)) {
+    for (const annotation of collectAnnotationItems(entry)) {
+      pushUnique(
+        resolveAnnotation(
+          annotation,
+          resolvedCanvasId,
+          fallback,
+          'manifest',
+          manifestId,
+          allowedTargetIds,
+        ),
+      );
     }
   }
 
@@ -337,7 +490,14 @@ export const getCanvasAnnotations = (
         const annotations = collectAnnotationItems(annotationList);
         for (const annotation of annotations) {
           pushUnique(
-            resolveAnnotation(annotation, resolvedCanvasId, fallback, 'manifest', manifestId),
+            resolveAnnotation(
+              annotation,
+              resolvedCanvasId,
+              fallback,
+              'manifest',
+              manifestId,
+              allowedTargetIds,
+            ),
           );
         }
       }
@@ -358,7 +518,14 @@ export const getCanvasAnnotations = (
     const items = Array.isArray(rawItems) ? rawItems : [];
     for (const annotation of items) {
       pushUnique(
-        resolveAnnotation(annotation, resolvedCanvasId, fallback, 'manifest', manifestId),
+        resolveAnnotation(
+          annotation,
+          resolvedCanvasId,
+          fallback,
+          'manifest',
+          manifestId,
+          allowedTargetIds,
+        ),
       );
     }
   }
@@ -378,12 +545,20 @@ export const getAnnotationPageAnnotations = (
   canvasId?: string,
   provenance: AnnotationProvenance = 'external',
   manifestId?: string,
+  allowedTargetIds?: ReadonlySet<string>,
 ): ResolvedAnnotation[] => {
   const results: ResolvedAnnotation[] = [];
   const fallback = { value: 0 };
   const items = collectAnnotationItems(pageJson);
   for (const annotation of items) {
-    const resolved = resolveAnnotation(annotation, canvasId, fallback, provenance, manifestId);
+    const resolved = resolveAnnotation(
+      annotation,
+      canvasId,
+      fallback,
+      provenance,
+      manifestId,
+      allowedTargetIds,
+    );
     if (resolved) results.push(resolved);
   }
   return results;
@@ -433,6 +608,11 @@ export const hasExternalAnnotationRefs = (resource: unknown): boolean => {
     if (hasExternalEntries(obj.getProperty('annotations'))) return true;
     if (hasExternalEntries(obj.getProperty('otherContent'))) return true;
   }
+
+  const hasNestedExternal = collectNestedAnnotationEntries(resource).some(
+    (entry) => !isAnnotationObject(entry) && hasExternalEntries(entry),
+  );
+  if (hasNestedExternal) return true;
 
   return hasExternalEntries(obj.annotations) || hasExternalEntries(obj.otherContent);
 };

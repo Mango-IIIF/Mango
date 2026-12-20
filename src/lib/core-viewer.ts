@@ -174,7 +174,10 @@ export { createEventBus } from './core/events/eventBus';
 export { normaliseViewerConfig, parseViewerConfig } from './core/config/normalise';
 export { fetchManifest, manifestsStore } from './core/state/manifests';
 export type { ManifestCache, ManifestEntry } from './core/state/manifests';
-export { resolveCanvasThumbnail } from './viewer/iiif/thumbnails';
+export {
+  resolveCanvasThumbnail,
+  resolveManifestThumbnail,
+} from './viewer/iiif/thumbnails';
 export {
   createViewerFullscreenController,
   isIPadLikeDevice,

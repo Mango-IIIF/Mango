@@ -22,6 +22,12 @@ export type ManifestProvider = {
     profile?: string;
   };
 };
+export type ManifestLinkResource = {
+  id: string;
+  label: string;
+  format?: string;
+  profile?: string;
+};
 export type ManifestGeoLocation = {
   label: string;
   lat: number;
@@ -243,6 +249,175 @@ export const resolveManifestProviders = (
       return resolvedProvider;
     })
     .filter((provider): provider is ManifestProvider => provider !== null);
+};
+
+const resolveLinkResources = (
+  raw: unknown,
+  locale: string,
+): ManifestLinkResource[] => {
+  const seen = new Set<string>();
+  return normaliseArray(raw)
+    .map((entry: unknown) => {
+      if (typeof entry === "string") {
+        const id = entry.trim();
+        if (!id || seen.has(id)) return null;
+        seen.add(id);
+        return { id, label: "" };
+      }
+      const id = resolveResourceId(entry).trim();
+      if (!id || seen.has(id)) return null;
+      seen.add(id);
+      const label = normaliseLangValue(
+        property(entry, "label") ?? call(entry, "getLabel"),
+        locale,
+      );
+      const format = normaliseLangValue(
+        property(entry, "format") ?? call(entry, "getFormat"),
+        locale,
+      );
+      const profile = normaliseLangValue(
+        property(entry, "profile") ?? call(entry, "getProfile"),
+        locale,
+      );
+      return {
+        id,
+        label,
+        ...(format ? { format } : {}),
+        ...(profile ? { profile } : {}),
+      };
+    })
+    .filter((entry): entry is ManifestLinkResource => entry !== null);
+};
+
+export const resolveManifestHomepages = (
+  manifestoObject: ManifestoManifest | undefined,
+  manifestJson: unknown,
+  locale: string,
+): ManifestLinkResource[] => {
+  const raw =
+    property(manifestJson, "homepage") ??
+    manifestoObject?.getProperty?.("homepage") ??
+    property(manifestJson, "related") ??
+    manifestoObject?.getProperty?.("related");
+  return resolveLinkResources(raw, locale);
+};
+
+export const resolveManifestSeeAlso = (
+  manifestoObject: ManifestoManifest | undefined,
+  manifestJson: unknown,
+  locale: string,
+): ManifestLinkResource[] => {
+  const raw =
+    property(manifestJson, "seeAlso") ??
+    manifestoObject?.getProperty?.("seeAlso");
+  return resolveLinkResources(raw, locale);
+};
+
+export const resolveManifestRenderings = (
+  manifestoObject: ManifestoManifest | undefined,
+  manifestJson: unknown,
+  locale: string,
+): ManifestLinkResource[] => {
+  const raw =
+    property(manifestJson, "rendering") ??
+    manifestoObject?.getProperty?.("rendering");
+  return resolveLinkResources(raw, locale);
+};
+
+export type ManifestStartTarget = {
+  canvasId: string;
+  xywh?: { x: number; y: number; w: number; h: number };
+  time?: number;
+};
+
+const parseXYWHString = (
+  value: string,
+): { x: number; y: number; w: number; h: number } | undefined => {
+  const match = value.match(/(?:^|[#&])xywh=(\d+(?:\.\d+)?),(\d+(?:\.\d+)?),(\d+(?:\.\d+)?),(\d+(?:\.\d+)?)/i);
+  if (!match) return undefined;
+  const [, xs, ys, ws, hs] = match;
+  const x = Number(xs);
+  const y = Number(ys);
+  const w = Number(ws);
+  const h = Number(hs);
+  if ([x, y, w, h].every(Number.isFinite) && w > 0 && h > 0) {
+    return { x, y, w, h };
+  }
+  return undefined;
+};
+
+const parseTimeFromFragment = (value: string): number | undefined => {
+  const match = value.match(/(?:^|[#&])t=(\d+(?:\.\d+)?)/i);
+  if (!match) return undefined;
+  const t = Number(match[1]);
+  return Number.isFinite(t) && t >= 0 ? t : undefined;
+};
+
+export const resolveManifestStart = (
+  manifestoObject: ManifestoManifest | undefined,
+  manifestJson: unknown,
+): ManifestStartTarget | null => {
+  const rawStart =
+    property(manifestJson, "start") ??
+    manifestoObject?.getProperty?.("start") ??
+    property(normaliseArray(property(manifestJson, "sequences"))[0], "startCanvas") ??
+    property(manifestJson, "startCanvas") ??
+    manifestoObject?.getProperty?.("startCanvas");
+
+  if (!rawStart) return null;
+
+  let rawId = "";
+  let xywh: { x: number; y: number; w: number; h: number } | undefined;
+  let time: number | undefined;
+
+  if (typeof rawStart === "string") {
+    rawId = rawStart.trim();
+  } else if (typeof rawStart === "object") {
+    const type = String(
+      property(rawStart, "type") ?? property(rawStart, "@type") ?? "",
+    ).toLowerCase();
+
+    if (type === "specificresource" || property(rawStart, "source")) {
+      const source = property(rawStart, "source");
+      rawId =
+        typeof source === "string" ? source.trim() : resolveResourceId(source).trim();
+
+      const selectors = normaliseArray(property(rawStart, "selector"));
+      for (const selector of selectors) {
+        const selectorType = String(
+          property(selector, "type") ?? property(selector, "@type") ?? "",
+        ).toLowerCase();
+        if (selectorType === "pointselector") {
+          const tVal = property(selector, "t");
+          if (typeof tVal === "number" && Number.isFinite(tVal) && tVal >= 0) {
+            time = tVal;
+          }
+        } else if (selectorType === "fragmentselector") {
+          const val = property(selector, "value");
+          if (typeof val === "string") {
+            xywh ??= parseXYWHString(`#${val.replace(/^#/, "")}`);
+            time ??= parseTimeFromFragment(`#${val.replace(/^#/, "")}`);
+          }
+        }
+      }
+    } else {
+      rawId = resolveResourceId(rawStart).trim();
+    }
+  }
+
+  if (!rawId) return null;
+  const [bareId, fragment] = rawId.split("#");
+  if (!bareId) return null;
+  if (fragment) {
+    xywh ??= parseXYWHString(`#${fragment}`);
+    time ??= parseTimeFromFragment(`#${fragment}`);
+  }
+
+  return {
+    canvasId: bareId,
+    ...(xywh ? { xywh } : {}),
+    ...(time !== undefined ? { time } : {}),
+  };
 };
 
 export const resolveManifestGeoLocation = (

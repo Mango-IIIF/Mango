@@ -37,6 +37,63 @@ const normaliseThumbnailSrc = (src: string): string => {
   return src;
 };
 
+const readId = (value: unknown): string | null => {
+  if (typeof value === "string" && value.trim()) return value.trim();
+  if (!value || typeof value !== "object") return null;
+  const record = value as Record<string, unknown>;
+  const id = record.id ?? record["@id"];
+  return typeof id === "string" && id.trim() ? id.trim() : null;
+};
+
+const extractThumbnailFromValue = (value: unknown): string | null => {
+  if (!value) return null;
+  if (typeof value === "string") return normaliseThumbnailSrc(value.trim());
+  if (Array.isArray(value)) {
+    for (const entry of value) {
+      const resolved = extractThumbnailFromValue(entry);
+      if (resolved) return resolved;
+    }
+    return null;
+  }
+  if (typeof value !== "object") return null;
+
+  const record = value as Record<string, unknown>;
+  const id = readId(record);
+  if (id) {
+    return normaliseThumbnailSrc(id);
+  }
+
+  const services = Array.isArray(record.service)
+    ? record.service
+    : record.service
+      ? [record.service]
+      : [];
+  for (const service of services) {
+    const serviceId = readId(service);
+    if (serviceId) {
+      return `${serviceId.replace(/\/$/, "")}/full/200,/0/default.jpg`;
+    }
+  }
+  return null;
+};
+
+export const resolveManifestThumbnail = (
+  manifestoObject: ManifestoManifest | undefined,
+  manifestJson?: unknown,
+): string | null => {
+  if (manifestJson && typeof manifestJson === "object") {
+    const rawThumb = (manifestJson as Record<string, unknown>).thumbnail;
+    const resolved = extractThumbnailFromValue(rawThumb);
+    if (resolved) return resolved;
+  }
+
+  const manifestoThumb = manifestoObject?.getProperty?.("thumbnail");
+  const resolvedFromManifesto = extractThumbnailFromValue(manifestoThumb);
+  if (resolvedFromManifesto) return resolvedFromManifesto;
+
+  return resolveCanvasThumbnail(manifestoObject);
+};
+
 export const resolveCanvasThumbnail = (
   manifestoObject: ManifestoManifest | undefined,
   canvasId?: string,

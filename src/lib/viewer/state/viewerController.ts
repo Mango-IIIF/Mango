@@ -23,6 +23,7 @@ import type { ViewBox, ViewerStateSnapshot } from "../../core/types/viewer";
 import { setLocale } from "../../core/i18n";
 import { createAnnotationInteractionHandlers } from "../annotations/interactions";
 import { createExternalAnnotationEffects } from "../annotations/externalAnnotations";
+import { resolveManifestStart } from "../iiif/manifestMetadata";
 import type { ViewerDerivedStores } from "./viewerDerived";
 import type { ViewerStateStores } from "./viewerState";
 
@@ -382,6 +383,7 @@ export const createViewerController = ({
   // Setup error and manifest layout mode initialization subscription
   let loadedManifestId = "";
   let loadedAVManifestId = "";
+  let appliedInitialManifest = false;
   unsubscribers.push(
     derivedStores.manifestEntry.subscribe((entry) => {
       if (entry?.error && entry.error !== lastErrorMessage) {
@@ -389,6 +391,8 @@ export const createViewerController = ({
         emitEvent("error", { scope: "manifest", message: entry.error });
       }
       if (entry?.manifesto && entry.id !== loadedManifestId) {
+        const isFirstLoadedManifest = !appliedInitialManifest;
+        appliedInitialManifest = true;
         loadedManifestId = entry.id;
         const viewingHint = entry.manifesto.getViewingHint?.()?.toString();
         const behaviors = entry.manifesto.getProperty?.("behavior");
@@ -407,6 +411,25 @@ export const createViewerController = ({
         }
         if (!get(state.config)?.initialLayoutMode) {
           state.layoutMode.set(defaultLayout);
+        }
+
+        const hasExplicitInitialCanvas =
+          isFirstLoadedManifest &&
+          (get(state.selectedCanvasIndex) > 0 ||
+            Number.isInteger(get(state.config)?.initialCanvasIndex));
+        if (!hasExplicitInitialCanvas) {
+          const startTarget = resolveManifestStart(entry.manifesto, entry.json);
+          if (startTarget) {
+            const startIndex = entry.canvases.findIndex(
+              (canvas) => canvas.id === startTarget.canvasId,
+            );
+            if (startIndex >= 0 && startIndex !== get(state.selectedCanvasIndex)) {
+              state.selectedCanvasIndex.set(startIndex);
+            }
+            if (startTarget.xywh && !get(state.viewBox)) {
+              viewStateController.setPendingViewBox(startTarget.xywh);
+            }
+          }
         }
       }
       if (

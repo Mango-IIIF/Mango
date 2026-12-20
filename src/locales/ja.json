@@ -137,14 +137,19 @@
         "license": "ライセンス",
         "empty": "マニフェストメタデータがありません。",
         "provider": "リソース提供元:",
-        "resourceTitle": "タイトル"
+        "resourceTitle": "タイトル",
+        "homepage": "ホームページ",
+        "seeAlso": "関連メタデータ",
+        "rendering": "代替フォーマット"
       },
       "layers": {
         "label": "レイヤーパネル",
         "title": "レイヤー",
         "close": "レイヤーを閉じる",
         "baseImage": "ベース画像",
-        "layerNumber": "レイヤー {number}"
+        "layerNumber": "レイヤー {number}",
+        "solo": "単独",
+        "showOnly": "{name} のみ表示"
       }
     },
     "stage": {
