@@ -32,7 +32,6 @@
     { value: '2x1', labelKey: 'workspace.compare.stacked' },
     { value: '1x2-panel', labelKey: 'workspace.compare.oneByTwo' },
     { value: '2x2', labelKey: 'workspace.compare.grid' },
-    { value: 'curtain', labelKey: 'workspace.compare.curtain' },
   ];
 </script>
 

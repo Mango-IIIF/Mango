@@ -117,9 +117,9 @@ describe('WorkspaceStore', () => {
     }
   });
 
-  it('supports curtain preset, swapping primary windows, and synced canvas stepping', () => {
+  it('supports swapping primary windows and synced canvas stepping', () => {
     const store = new WorkspaceStore('manifest-a');
-    store.setLayoutPreset('curtain');
+    store.setLayoutPreset('1x2');
 
     expect(store.windows).toHaveLength(2);
     const [first, second] = store.windows;

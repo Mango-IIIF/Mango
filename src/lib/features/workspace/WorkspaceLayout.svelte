@@ -7,7 +7,6 @@
   import { resolveViewerTheme, type ViewerTheme } from '../../core/themes';
   import '../../core/themes.css';
   import GridContainer, { type SyncedViewportSignal } from './GridContainer.svelte';
-  import CurtainCompareView from './CurtainCompareView.svelte';
   import CompareToolbar from './CompareToolbar.svelte';
   import SettingsPopover from './SettingsPopover.svelte';
   import { WorkspaceStore } from './workspaceStore.svelte';
@@ -85,12 +84,16 @@
 
   const handleViewportChange = (detail: {
     id: string;
-    normalized: { x: number; y: number; w: number; h: number };
+    zoomRatio: number;
+    nx: number;
+    ny: number;
   }) => {
     if (!syncZoom) return;
     syncedViewport = {
       sourceId: detail.id,
-      normalized: detail.normalized,
+      zoomRatio: detail.zoomRatio,
+      nx: detail.nx,
+      ny: detail.ny,
       seq: ++syncSeq,
     };
   };
@@ -249,64 +252,46 @@
     {/if}
 
     <div class="workspace__stage">
-      {#if activeLayout === 'curtain' && workspace.windows.length >= 2}
-        <CurtainCompareView
-          primaryWindow={workspace.windows[0]}
-          secondaryWindow={workspace.windows[1]}
-          activeWindowId={workspace.activeWindowId}
-          onfocuswindow={(id) => workspace.setActiveWindow(id)}
-          onloadmanifest={(detail) => {
-            workspace.setWindowManifest(detail.id, detail.manifestId);
-            workspace.setActiveWindow(detail.id);
-          }}
-          oncanvaschange={handleCanvasChange}
-          onopenmanifestmanager={(id) => {
+      <GridContainer
+        node={workspace.layout}
+        activeWindowId={workspace.activeWindowId}
+        {syncedViewport}
+        onfocuswindow={(id) => workspace.setActiveWindow(id)}
+        onmovewindow={(detail) => workspace.moveWindow(detail.id, detail.direction)}
+        onclosewindow={(id) => {
+          workspace.closeWindow(id);
+          if (workspace.windows.length <= 1) activeLayout = '1x1';
+        }}
+        onsplitwindow={(detail) => {
+          workspace.splitWindow(detail.id, detail.orientation);
+          if (activeLayout === '1x1') activeLayout = '1x2';
+        }}
+        onmaximizewindow={(id) => {
+          const win = workspace.findWindow(id);
+          if (win) {
             workspace.setActiveWindow(id);
-            activeTool = 'iiif';
-          }}
-        />
-      {:else}
-        <GridContainer
-          node={workspace.layout}
-          activeWindowId={workspace.activeWindowId}
-          {syncedViewport}
-          onfocuswindow={(id) => workspace.setActiveWindow(id)}
-          onmovewindow={(detail) => workspace.moveWindow(detail.id, detail.direction)}
-          onclosewindow={(id) => {
-            workspace.closeWindow(id);
-            if (workspace.windows.length <= 1) activeLayout = '1x1';
-          }}
-          onsplitwindow={(detail) => {
-            workspace.splitWindow(detail.id, detail.orientation);
-            if (activeLayout === '1x1') activeLayout = '1x2';
-          }}
-          onmaximizewindow={(id) => {
-            const win = workspace.findWindow(id);
-            if (win) {
-              workspace.setActiveWindow(id);
-              activeLayout = '1x1';
-              workspace.setLayoutPreset('1x1');
-              if (win.manifestId) workspace.setWindowManifest(workspace.windows[0].id, win.manifestId);
-            }
-          }}
-          onloadmanifest={(detail) => {
-            workspace.setWindowManifest(detail.id, detail.manifestId);
-            workspace.setActiveWindow(detail.id);
-          }}
-          oncanvaschange={handleCanvasChange}
-          onresizesplit={(detail) => workspace.updateSplitSizes(detail.targetId, detail.sizes)}
-          onresizestate={(detail) => {
-            splitReadout = detail.active
-              ? `${detail.primaryPercent}% / ${detail.secondaryPercent}%`
-              : '';
-          }}
-          onopenmanifestmanager={(id) => {
-            workspace.setActiveWindow(id);
-            activeTool = 'iiif';
-          }}
-          onviewportchange={handleViewportChange}
-        />
-      {/if}
+            activeLayout = '1x1';
+            workspace.setLayoutPreset('1x1');
+            if (win.manifestId) workspace.setWindowManifest(workspace.windows[0].id, win.manifestId);
+          }
+        }}
+        onloadmanifest={(detail) => {
+          workspace.setWindowManifest(detail.id, detail.manifestId);
+          workspace.setActiveWindow(detail.id);
+        }}
+        oncanvaschange={handleCanvasChange}
+        onresizesplit={(detail) => workspace.updateSplitSizes(detail.targetId, detail.sizes)}
+        onresizestate={(detail) => {
+          splitReadout = detail.active
+            ? `${detail.primaryPercent}% / ${detail.secondaryPercent}%`
+            : '';
+        }}
+        onopenmanifestmanager={(id) => {
+          workspace.setActiveWindow(id);
+          activeTool = 'iiif';
+        }}
+        onviewportchange={handleViewportChange}
+      />
     </div>
   </main>
 

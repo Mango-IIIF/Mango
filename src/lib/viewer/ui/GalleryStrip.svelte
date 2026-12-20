@@ -1,10 +1,8 @@
 <script lang="ts">
   import {
     ArrowRight,
-    ChevronDown,
     ChevronLeft,
     ChevronRight,
-    ChevronUp,
     ImageOff,
     LayoutGrid,
   } from '@lucide/svelte';
@@ -12,8 +10,8 @@
   import type { CanvasSummary } from '../../core/state/manifests';
 
   /**
-   * Page thumbnails: a filmstrip with an integrated fast page scrubber under the
-   * stage toolbar, or a responsive thumbnail grid in a sidebar panel.
+   * Page thumbnails: a horizontal filmstrip under the stage toolbar,
+   * or a responsive thumbnail grid in a sidebar panel.
    */
   interface Props {
     canvases?: CanvasSummary[];
@@ -36,22 +34,8 @@
 
   let buttons: HTMLButtonElement[] = $state([]);
   let pages: HTMLElement | undefined = $state();
-  let stripCollapsed = $state(false);
   let canScrollLeft = $state(false);
   let canScrollRight = $state(false);
-
-  let isScrubbing = $state(false);
-  let scrubIndex = $state(0);
-
-  const totalCanvases = $derived(canvases.length);
-  const showScrubber = $derived(layout === 'strip' && totalCanvases > 5);
-  const activeScrubIndex = $derived(isScrubbing ? scrubIndex : selectedCanvasIndex);
-  const scrubPercent = $derived(
-    totalCanvases > 1 ? (activeScrubIndex / (totalCanvases - 1)) * 100 : 0,
-  );
-  const popoverLeftPercent = $derived(Math.min(88, Math.max(12, scrubPercent)));
-  const previewCanvas = $derived(canvases[activeScrubIndex] ?? null);
-  const previewThumb = $derived(canvasThumbnails[activeScrubIndex] ?? null);
 
   const updateScrollButtons = () => {
     const el = pages;
@@ -70,7 +54,7 @@
    */
   $effect(() => {
     const button = buttons[selectedCanvasIndex];
-    if (layout !== 'strip' || stripCollapsed || !pages || !button) return;
+    if (layout !== 'strip' || !pages || !button) return;
     const start = button.offsetLeft - 14;
     const end = button.offsetLeft + button.offsetWidth + 14 - pages.clientWidth;
     if (start < pages.scrollLeft) pages.scrollLeft = start;
@@ -80,7 +64,7 @@
 
   $effect(() => {
     const el = pages;
-    if (!el || layout !== 'strip' || stripCollapsed) return;
+    if (!el || layout !== 'strip') return;
     updateScrollButtons();
     if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(() => updateScrollButtons());
@@ -90,29 +74,6 @@
 
   const scrollStripBy = (delta: number) => {
     pages?.scrollBy({ left: delta, behavior: 'smooth' });
-  };
-
-  const handleScrubInput = (event: Event) => {
-    const raw = Number((event.currentTarget as HTMLInputElement).value);
-    if (!Number.isFinite(raw)) return;
-    isScrubbing = true;
-    scrubIndex = Math.min(Math.max(0, Math.round(raw)), Math.max(0, totalCanvases - 1));
-  };
-
-  const commitScrub = () => {
-    if (!isScrubbing) return;
-    const target = scrubIndex;
-    isScrubbing = false;
-    if (target !== selectedCanvasIndex) {
-      oncanvasSelect?.({ index: target });
-    }
-  };
-
-  const handleScrubKeydown = (event: KeyboardEvent) => {
-    if (event.key === 'Escape' && isScrubbing) {
-      isScrubbing = false;
-      scrubIndex = selectedCanvasIndex;
-    }
   };
 
   const onkeydown = (event: KeyboardEvent, index: number) => {
@@ -130,147 +91,74 @@
 </script>
 
 <div class="gallery-strip gallery-strip--{layout}">
-  {#if showScrubber}
-    <div class="gallery-scrubber">
-      {#if isScrubbing && previewCanvas}
-        <div
-          class="gallery-scrubber__popover"
-          style:left={`${popoverLeftPercent}%`}
-          role="status"
-          aria-live="polite"
-        >
-          <div class="gallery-scrubber__popover-thumb">
-            {#if previewThumb}
-              <img src={previewThumb} alt="" />
-            {:else}
-              <ImageOff size={16} aria-hidden="true" />
-            {/if}
-          </div>
-          <div class="gallery-scrubber__popover-copy">
-            <span class="gallery-scrubber__popover-label">{previewCanvas.label}</span>
-            <span class="gallery-scrubber__popover-count">
-              {activeScrubIndex + 1} / {totalCanvases}
-            </span>
-          </div>
-        </div>
-      {/if}
-
-      <span class="gallery-scrubber__bound" aria-hidden="true">1</span>
-      <div class="gallery-scrubber__track-wrap">
-        <div class="gallery-scrubber__track" aria-hidden="true">
-          <span class="gallery-scrubber__fill" style:width={`${scrubPercent}%`}></span>
-        </div>
-        <input
-          class="gallery-scrubber__input"
-          type="range"
-          name="gallery-page-scrubber"
-          min="0"
-          max={Math.max(0, totalCanvases - 1)}
-          value={activeScrubIndex}
-          aria-label={$t('viewer.gallery.scrubPages')}
-          aria-valuetext={previewCanvas
-            ? $t('viewer.gallery.page', { n: activeScrubIndex + 1, label: previewCanvas.label })
-            : undefined}
-          oninput={handleScrubInput}
-          onchange={commitScrub}
-          onpointerup={commitScrub}
-          onblur={commitScrub}
-          onkeydown={handleScrubKeydown}
-        />
-      </div>
-      <span class="gallery-scrubber__bound" aria-hidden="true">{totalCanvases}</span>
-
+  <div class="gallery-strip__row">
+    {#if layout === 'strip'}
       <button
         type="button"
-        class="gallery-scrubber__toggle"
-        aria-label={stripCollapsed
-          ? $t('viewer.gallery.expandStrip')
-          : $t('viewer.gallery.collapseStrip')}
-        title={stripCollapsed
-          ? $t('viewer.gallery.expandStrip')
-          : $t('viewer.gallery.collapseStrip')}
-        aria-expanded={!stripCollapsed}
-        onclick={() => (stripCollapsed = !stripCollapsed)}
+        class="gallery-strip__scroll-btn gallery-strip__scroll-btn--left"
+        aria-label={$t('viewer.gallery.scrollLeft')}
+        disabled={!canScrollLeft}
+        onclick={() => scrollStripBy(-240)}
       >
-        {#if stripCollapsed}
-          <ChevronUp aria-hidden="true" />
-        {:else}
-          <ChevronDown aria-hidden="true" />
-        {/if}
+        <ChevronLeft aria-hidden="true" />
       </button>
-    </div>
-  {/if}
+    {/if}
 
-  {#if !stripCollapsed || layout === 'grid'}
-    <div class="gallery-strip__row">
-      {#if layout === 'strip'}
+    <nav
+      class="gallery-strip__pages"
+      bind:this={pages}
+      onscroll={updateScrollButtons}
+      aria-label={$t('viewer.gallery.label')}
+    >
+      {#each canvases as canvas (canvas.id)}
         <button
           type="button"
-          class="gallery-strip__scroll-btn gallery-strip__scroll-btn--left"
-          aria-label={$t('viewer.gallery.scrollLeft')}
-          disabled={!canScrollLeft}
-          onclick={() => scrollStripBy(-240)}
+          bind:this={buttons[canvas.index]}
+          class="gallery-strip__page"
+          class:gallery-strip__page--active={canvas.index === selectedCanvasIndex}
+          aria-current={canvas.index === selectedCanvasIndex ? 'page' : undefined}
+          aria-label={$t('viewer.gallery.page', { n: canvas.index + 1, label: canvas.label })}
+          title={canvas.label}
+          onclick={() => oncanvasSelect?.({ index: canvas.index })}
+          onkeydown={(event) => onkeydown(event, canvas.index)}
         >
-          <ChevronLeft aria-hidden="true" />
+          <span class="gallery-strip__mat">
+            {#if canvasThumbnails[canvas.index]}
+              <img src={canvasThumbnails[canvas.index]} alt="" loading="lazy" />
+            {:else}
+              <ImageOff size={18} aria-label={$t('viewer.gallery.unavailable')} />
+            {/if}
+          </span>
+          <span class="gallery-strip__n">{canvas.index + 1}</span>
         </button>
-      {/if}
+      {/each}
+    </nav>
 
-      <nav
-        class="gallery-strip__pages"
-        bind:this={pages}
-        onscroll={updateScrollButtons}
-        aria-label={$t('viewer.gallery.label')}
+    {#if layout === 'strip'}
+      <button
+        type="button"
+        class="gallery-strip__scroll-btn gallery-strip__scroll-btn--right"
+        aria-label={$t('viewer.gallery.scrollRight')}
+        disabled={!canScrollRight}
+        onclick={() => scrollStripBy(240)}
       >
-        {#each canvases as canvas (canvas.id)}
-          <button
-            type="button"
-            bind:this={buttons[canvas.index]}
-            class="gallery-strip__page"
-            class:gallery-strip__page--active={canvas.index === selectedCanvasIndex}
-            aria-current={canvas.index === selectedCanvasIndex ? 'page' : undefined}
-            aria-label={$t('viewer.gallery.page', { n: canvas.index + 1, label: canvas.label })}
-            title={canvas.label}
-            onclick={() => oncanvasSelect?.({ index: canvas.index })}
-            onkeydown={(event) => onkeydown(event, canvas.index)}
-          >
-            <span class="gallery-strip__mat">
-              {#if canvasThumbnails[canvas.index]}
-                <img src={canvasThumbnails[canvas.index]} alt="" loading="lazy" />
-              {:else}
-                <ImageOff size={18} aria-label={$t('viewer.gallery.unavailable')} />
-              {/if}
-            </span>
-            <span class="gallery-strip__n">{canvas.index + 1}</span>
-          </button>
-        {/each}
-      </nav>
+        <ChevronRight aria-hidden="true" />
+      </button>
+    {/if}
 
-      {#if layout === 'strip'}
-        <button
-          type="button"
-          class="gallery-strip__scroll-btn gallery-strip__scroll-btn--right"
-          aria-label={$t('viewer.gallery.scrollRight')}
-          disabled={!canScrollRight}
-          onclick={() => scrollStripBy(240)}
-        >
-          <ChevronRight aria-hidden="true" />
-        </button>
-      {/if}
-
-      {#if onviewall}
-        <button
-          class="gallery-strip__all"
-          type="button"
-          title={$t('viewer.gallery.viewAll', { count: canvases.length })}
-          onclick={() => onviewall?.()}
-        >
-          <LayoutGrid class="gallery-strip__all-grid" aria-hidden="true" />
-          <span>{$t('viewer.gallery.viewAll', { count: canvases.length })}</span>
-          <ArrowRight class="gallery-strip__all-arrow" aria-hidden="true" />
-        </button>
-      {/if}
-    </div>
-  {/if}
+    {#if onviewall}
+      <button
+        class="gallery-strip__all"
+        type="button"
+        title={$t('viewer.gallery.viewAll', { count: canvases.length })}
+        onclick={() => onviewall?.()}
+      >
+        <LayoutGrid class="gallery-strip__all-grid" aria-hidden="true" />
+        <span>{$t('viewer.gallery.viewAll', { count: canvases.length })}</span>
+        <ArrowRight class="gallery-strip__all-arrow" aria-hidden="true" />
+      </button>
+    {/if}
+  </div>
 </div>
 
 <style>
@@ -288,186 +176,6 @@
     background: transparent;
   }
 
-  /* Fast page scrubber bar */
-  .gallery-scrubber {
-    position: relative;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 6px 12px;
-    border-bottom: 1px solid var(--viewer-panel-border);
-    background: var(--viewer-surface);
-  }
-
-  .gallery-scrubber__bound {
-    flex: none;
-    font-size: 11px;
-    font-variant-numeric: tabular-nums;
-    color: var(--viewer-muted);
-    min-width: 16px;
-    text-align: center;
-  }
-
-  .gallery-scrubber__track-wrap {
-    position: relative;
-    flex: 1;
-    display: flex;
-    align-items: center;
-    height: 20px;
-    min-width: 0;
-  }
-
-  .gallery-scrubber__track {
-    position: relative;
-    width: 100%;
-    height: 4px;
-    border-radius: 999px;
-    background: var(--viewer-slider-track, rgba(255, 255, 255, 0.16));
-    pointer-events: none;
-  }
-
-  .gallery-scrubber__fill {
-    position: absolute;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    border-radius: 999px;
-    background: var(--viewer-slider-fill, var(--viewer-accent-2, #5cc2eb));
-  }
-
-  .gallery-scrubber__input {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    margin: 0;
-    padding: 0;
-    appearance: none;
-    -webkit-appearance: none;
-    background: transparent;
-    cursor: pointer;
-    z-index: 2;
-  }
-
-  .gallery-scrubber__input::-webkit-slider-runnable-track {
-    height: 4px;
-    background: transparent;
-  }
-
-  .gallery-scrubber__input::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    appearance: none;
-    width: 13px;
-    height: 13px;
-    margin-top: -4.5px;
-    border-radius: 999px;
-    background: var(--viewer-slider-thumb-bg, var(--viewer-surface));
-    border: 2px solid var(--viewer-slider-thumb-border, var(--viewer-accent-2));
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
-    transition: transform 120ms ease;
-  }
-
-  .gallery-scrubber__input:hover::-webkit-slider-thumb {
-    transform: scale(1.16);
-  }
-
-  .gallery-scrubber__input::-moz-range-track {
-    height: 4px;
-    background: transparent;
-  }
-
-  .gallery-scrubber__input::-moz-range-thumb {
-    width: 13px;
-    height: 13px;
-    border-radius: 999px;
-    background: var(--viewer-slider-thumb-bg, var(--viewer-surface));
-    border: 2px solid var(--viewer-slider-thumb-border, var(--viewer-accent-2));
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
-  }
-
-  .gallery-scrubber__toggle {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex: none;
-    width: 24px;
-    height: 24px;
-    padding: 0;
-    border: 1px solid transparent;
-    border-radius: var(--viewer-control-radius, 6px);
-    background: transparent;
-    color: var(--viewer-muted);
-    cursor: pointer;
-  }
-
-  .gallery-scrubber__toggle:hover {
-    color: var(--viewer-text);
-    background: var(--viewer-card-hover-bg);
-    border-color: var(--viewer-panel-border);
-  }
-
-  .gallery-scrubber__toggle :global(svg) {
-    width: 15px;
-    height: 15px;
-  }
-
-  .gallery-scrubber__popover {
-    position: absolute;
-    bottom: calc(100% + 8px);
-    transform: translateX(-50%);
-    z-index: 25;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    max-width: 240px;
-    padding: 7px 10px 7px 7px;
-    border-radius: var(--viewer-card-radius, 8px);
-    border: 1px solid var(--viewer-panel-border-strong, var(--viewer-panel-border));
-    background: var(--viewer-panel-strong);
-    color: var(--viewer-text);
-    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.34);
-    pointer-events: none;
-  }
-
-  .gallery-scrubber__popover-thumb {
-    display: grid;
-    place-items: center;
-    width: 36px;
-    height: 46px;
-    flex: none;
-    overflow: hidden;
-    border-radius: 4px;
-    background: var(--viewer-well-bg);
-    color: var(--viewer-muted);
-  }
-
-  .gallery-scrubber__popover-thumb img {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-  }
-
-  .gallery-scrubber__popover-copy {
-    display: grid;
-    gap: 2px;
-    min-width: 0;
-  }
-
-  .gallery-scrubber__popover-label {
-    font-size: 12px;
-    font-weight: 600;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .gallery-scrubber__popover-count {
-    font-size: 11px;
-    font-variant-numeric: tabular-nums;
-    color: var(--viewer-muted);
-  }
-
-  /* Thumbnail strip row */
   .gallery-strip__row {
     display: flex;
     align-items: stretch;
@@ -683,10 +391,6 @@
   @media (prefers-reduced-motion: reduce) {
     .gallery-strip__pages {
       scroll-behavior: auto;
-    }
-
-    .gallery-scrubber__input::-webkit-slider-thumb {
-      transition: none;
     }
   }
 </style>

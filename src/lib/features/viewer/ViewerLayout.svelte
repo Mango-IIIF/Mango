@@ -22,7 +22,6 @@
   import GalleryStrip from '../../viewer/ui/GalleryStrip.svelte';
   import ManifestManager from '../workspace/ManifestManager.svelte';
   import GridContainer, { type SyncedViewportSignal } from '../workspace/GridContainer.svelte';
-  import CurtainCompareView from '../workspace/CurtainCompareView.svelte';
   import CompareToolbar from '../workspace/CompareToolbar.svelte';
   import { WorkspaceStore } from '../workspace/workspaceStore.svelte';
   import { manifestsStore } from '../../core/state/manifests';
@@ -199,9 +198,9 @@
       });
     }
   };
-  const handleWorkspaceViewportChange=(detail:{id:string;normalized:{x:number;y:number;w:number;h:number}})=>{
+  const handleWorkspaceViewportChange=(detail:{id:string;zoomRatio:number;nx:number;ny:number})=>{
     if(!syncZoom)return;
-    syncedViewport={sourceId:detail.id,normalized:detail.normalized,seq:++syncSeq};
+    syncedViewport={sourceId:detail.id,zoomRatio:detail.zoomRatio,nx:detail.nx,ny:detail.ny,seq:++syncSeq};
   };
   const handleWorkspaceLayoutChange=(layout:WorkspaceLayoutPreset)=>{
     if(layout===settingsLayout)return;
@@ -297,11 +296,7 @@
         <div class="stage__workspace-shell">
           <CompareToolbar activeLayout={settingsLayout} {syncZoom} {syncPages} {splitReadout} onlayoutchange={handleWorkspaceLayoutChange} onsynczoomtoggle={()=>syncZoom=!syncZoom} onsyncpagestoggle={()=>syncPages=!syncPages} onswappanes={()=>workspace?.swapPrimaryWindows()}/>
           <div class="stage__workspace-body">
-            {#if settingsLayout==='curtain'&&workspace.windows.length>=2}
-              <CurtainCompareView primaryWindow={workspace.windows[0]} secondaryWindow={workspace.windows[1]} activeWindowId={workspace.activeWindowId} onfocuswindow={(id)=>workspace?.setActiveWindow(id)} onloadmanifest={(d)=>{workspace?.setWindowManifest(d.id,d.manifestId);workspace?.setActiveWindow(d.id);}} oncanvaschange={handleWorkspaceCanvasChange} onopenmanifestmanager={(id)=>{workspace?.setActiveWindow(id);showManifestManager=true;}}/>
-            {:else}
-              <GridContainer node={workspace.layout} activeWindowId={workspace.activeWindowId} {syncedViewport} onfocuswindow={(id)=>workspace?.setActiveWindow(id)} onmovewindow={(d)=>workspace?.moveWindow(d.id,d.direction)} onclosewindow={(id)=>{workspace?.closeWindow(id);if(workspace?.layout.type==='window'){settingsLayout='1x1';workspace=null;splitReadout='';}}} onsplitwindow={(d)=>workspace?.splitWindow(d.id,d.orientation)} onmaximizewindow={(id)=>{const win=workspace?.findWindow(id);if(win?.manifestId)manifestId=win.manifestId;settingsLayout='1x1';workspace=null;splitReadout='';}} onloadmanifest={(d)=>{workspace?.setWindowManifest(d.id,d.manifestId);workspace?.setActiveWindow(d.id);}} oncanvaschange={handleWorkspaceCanvasChange} onresizesplit={(d)=>workspace?.updateSplitSizes(d.targetId,d.sizes)} onresizestate={(d)=>{splitReadout=d.active?`${d.primaryPercent}% / ${d.secondaryPercent}%`:'';}} onopenmanifestmanager={(id)=>{workspace?.setActiveWindow(id);showManifestManager=true;}} onviewportchange={handleWorkspaceViewportChange}/>
-            {/if}
+            <GridContainer node={workspace.layout} activeWindowId={workspace.activeWindowId} {syncedViewport} onfocuswindow={(id)=>workspace?.setActiveWindow(id)} onmovewindow={(d)=>workspace?.moveWindow(d.id,d.direction)} onclosewindow={(id)=>{workspace?.closeWindow(id);if(workspace?.layout.type==='window'){settingsLayout='1x1';workspace=null;splitReadout='';}}} onsplitwindow={(d)=>workspace?.splitWindow(d.id,d.orientation)} onmaximizewindow={(id)=>{const win=workspace?.findWindow(id);if(win?.manifestId)manifestId=win.manifestId;settingsLayout='1x1';workspace=null;splitReadout='';}} onloadmanifest={(d)=>{workspace?.setWindowManifest(d.id,d.manifestId);workspace?.setActiveWindow(d.id);}} oncanvaschange={handleWorkspaceCanvasChange} onresizesplit={(d)=>workspace?.updateSplitSizes(d.targetId,d.sizes)} onresizestate={(d)=>{splitReadout=d.active?`${d.primaryPercent}% / ${d.secondaryPercent}%`:'';}} onopenmanifestmanager={(id)=>{workspace?.setActiveWindow(id);showManifestManager=true;}} onviewportchange={handleWorkspaceViewportChange}/>
           </div>
         </div>
       {/if}

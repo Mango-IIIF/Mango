@@ -8,7 +8,7 @@ const meta = {
   argTypes: {
     activeLayout: {
       control: 'select',
-      options: ['1x2', '2x1', '1x2-panel', '2x2', 'curtain'],
+      options: ['1x2', '2x1', '1x2-panel', '2x2'],
     },
     syncZoom: { control: 'boolean' },
     syncPages: { control: 'boolean' },
@@ -37,9 +37,10 @@ export const DraggingSplitReadout: Story = {
   },
 };
 
-export const CurtainMode: Story = {
+export const GridTwoByTwo: Story = {
   args: {
-    activeLayout: 'curtain',
+    activeLayout: '2x2',
+    syncZoom: false,
     syncPages: true,
   },
 };

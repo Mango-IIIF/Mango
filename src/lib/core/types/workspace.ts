@@ -16,13 +16,7 @@ export type SplitNode = {
 
 export type WorkspaceNode = WindowNode | SplitNode;
 
-export type WorkspaceLayoutPreset =
-  | '1x1'
-  | '1x2'
-  | '2x1'
-  | '1x2-panel'
-  | '2x2'
-  | 'curtain';
+export type WorkspaceLayoutPreset = '1x1' | '1x2' | '2x1' | '1x2-panel' | '2x2';
 
 export type WorkspaceState = {
   layout: WorkspaceNode;

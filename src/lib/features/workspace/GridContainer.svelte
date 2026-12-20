@@ -1,6 +1,5 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
-  import type { ViewBox } from '../../core/types/viewer';
   import type { WorkspaceNode } from '../../core/types/workspace';
   import WorkspaceWindow from './WorkspaceWindow.svelte';
   import GridContainer from './GridContainer.svelte';
@@ -9,7 +8,9 @@
 
   export type SyncedViewportSignal = {
     sourceId: string;
-    normalized: { x: number; y: number; w: number; h: number };
+    zoomRatio: number;
+    nx: number;
+    ny: number;
     seq: number;
   };
 
@@ -37,7 +38,7 @@
       | undefined;
     onopenmanifestmanager?: ((id: string) => void) | undefined;
     onviewportchange?:
-      | ((detail: { id: string; normalized: { x: number; y: number; w: number; h: number }; viewBox: ViewBox }) => void)
+      | ((detail: { id: string; zoomRatio: number; nx: number; ny: number }) => void)
       | undefined;
   }
 

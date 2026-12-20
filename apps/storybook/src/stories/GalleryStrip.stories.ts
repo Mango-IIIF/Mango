@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/svelte-vite';
 import GalleryStrip from '../../../../src/lib/viewer/ui/GalleryStrip.svelte';
 import { makeMockCanvases } from './mockThumbnails';
 
-const largeBook = makeMockCanvases(120);
+const largeBook = makeMockCanvases(36);
 const shortBook = makeMockCanvases(4);
 
 const meta = {
@@ -11,18 +11,18 @@ const meta = {
   tags: ['autodocs'],
   argTypes: {
     layout: { control: 'inline-radio', options: ['strip', 'grid'] },
-    selectedCanvasIndex: { control: { type: 'number', min: 0, max: 119 } },
+    selectedCanvasIndex: { control: { type: 'number', min: 0, max: 35 } },
   },
 } satisfies Meta<typeof GalleryStrip>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const MultiPageWithScrubber: Story = {
+export const MultiPageFilmstrip: Story = {
   args: {
     canvases: largeBook.canvases,
     canvasThumbnails: largeBook.thumbnails,
-    selectedCanvasIndex: 11,
+    selectedCanvasIndex: 5,
     layout: 'strip',
     onviewall: () => undefined,
   },

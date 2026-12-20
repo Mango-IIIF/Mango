@@ -1,4 +1,4 @@
-import { mount, tick, unmount } from 'svelte';
+import { mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import GalleryStrip from './GalleryStrip.svelte';
 
@@ -17,68 +17,38 @@ const makeCanvases = (count: number) =>
   }));
 
 describe('GalleryStrip', () => {
-  it('shows the fast page scrubber for multi-page manifests and commits selection on change', async () => {
+  it('renders uncropped thumbnail mats, scroll chevrons, and selects clicked pages', () => {
     const target = document.createElement('div');
     document.body.appendChild(target);
     const oncanvasSelect = vi.fn();
+    const onviewall = vi.fn();
 
     mounted.push(
       mount(GalleryStrip, {
         target,
         props: {
-          canvases: makeCanvases(20),
-          canvasThumbnails: Array(20).fill(null),
-          selectedCanvasIndex: 0,
-          layout: 'strip',
-          oncanvasSelect,
-        },
-      }),
-    );
-
-    const scrubber = target.querySelector<HTMLInputElement>('[aria-label="Scrub pages"]');
-    expect(scrubber).toBeTruthy();
-
-    scrubber!.value = '11';
-    scrubber!.dispatchEvent(new Event('input', { bubbles: true }));
-    await tick();
-
-    const popover = target.querySelector('.gallery-scrubber__popover');
-    expect(popover?.textContent).toContain('Folio 12r');
-    expect(popover?.textContent).toContain('12 / 20');
-
-    scrubber!.dispatchEvent(new Event('change', { bubbles: true }));
-    await tick();
-
-    expect(oncanvasSelect).toHaveBeenCalledWith({ index: 11 });
-    expect(target.querySelector('.gallery-scrubber__popover')).toBeNull();
-  });
-
-  it('collapses and expands the thumbnail row while keeping the scrubber visible', async () => {
-    const target = document.createElement('div');
-    document.body.appendChild(target);
-
-    mounted.push(
-      mount(GalleryStrip, {
-        target,
-        props: {
-          canvases: makeCanvases(10),
-          canvasThumbnails: Array(10).fill(null),
+          canvases: makeCanvases(12),
+          canvasThumbnails: Array(12).fill(null),
           selectedCanvasIndex: 2,
           layout: 'strip',
+          oncanvasSelect,
+          onviewall,
         },
       }),
     );
 
-    expect(target.querySelector('.gallery-strip__pages')).toBeTruthy();
-    const toggle = target.querySelector<HTMLButtonElement>('.gallery-scrubber__toggle');
-    toggle?.click();
-    await tick();
+    expect(target.querySelector('input[type="range"]')).toBeNull();
+    expect(target.querySelector('[aria-label="Scroll thumbnails left"]')).toBeTruthy();
+    expect(target.querySelector('[aria-label="Scroll thumbnails right"]')).toBeTruthy();
 
-    expect(target.querySelector('.gallery-strip__pages')).toBeNull();
-    expect(target.querySelector('[aria-label="Scrub pages"]')).toBeTruthy();
+    const pages = target.querySelectorAll<HTMLButtonElement>('.gallery-strip__page');
+    expect(pages).toHaveLength(12);
+    expect(pages[2]?.getAttribute('aria-current')).toBe('page');
 
-    toggle?.click();
-    await tick();
-    expect(target.querySelector('.gallery-strip__pages')).toBeTruthy();
+    pages[5]?.click();
+    expect(oncanvasSelect).toHaveBeenCalledWith({ index: 5 });
+
+    target.querySelector<HTMLButtonElement>('.gallery-strip__all')?.click();
+    expect(onviewall).toHaveBeenCalledTimes(1);
   });
 });

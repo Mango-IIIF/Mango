@@ -4,7 +4,6 @@
     Grid2x2,
     LayoutPanelLeft,
     Rows2,
-    SlidersHorizontal,
     Square,
   } from '@lucide/svelte';
   import type { WorkspaceLayoutPreset } from '../../core/types/workspace';
@@ -63,13 +62,6 @@
       dimensions: '2 × 2',
       accessibleName: $t('workspace.compare.gridAria'),
       announcement: $t('workspace.compare.gridAnnouncement'),
-    },
-    {
-      value: 'curtain',
-      label: $t('workspace.compare.curtain'),
-      dimensions: 'A | B',
-      accessibleName: $t('workspace.compare.curtainAria'),
-      announcement: $t('workspace.compare.curtainAnnouncement'),
     },
   ]);
 
@@ -136,8 +128,6 @@
               <Grid2x2 />
             {:else if option.value === '1x2-panel'}
               <LayoutPanelLeft />
-            {:else if option.value === 'curtain'}
-              <SlidersHorizontal />
             {:else}
               <Columns2 />
             {/if}

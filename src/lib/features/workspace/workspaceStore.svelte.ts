@@ -252,7 +252,7 @@ const convertLayoutPreset = (
   const win4 = getWindow(3);
 
   if (preset === '1x1') return win1;
-  if (preset === '1x2' || preset === 'curtain') {
+  if (preset === '1x2') {
     return { type: 'column', children: [win1, win2], sizes: equalSizes(2) };
   }
   if (preset === '2x1') {

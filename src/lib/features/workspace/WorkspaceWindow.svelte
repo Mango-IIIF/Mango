@@ -11,7 +11,6 @@
   } from '@lucide/svelte';
   import ViewerLayout from '../viewer/ViewerLayout.svelte';
   import type { ViewerConfig } from '../../core/types/config';
-  import type { ViewBox } from '../../core/types/viewer';
   import { fetchManifest, manifestsStore } from '../../core/state/manifests';
   import { resolveMedia } from '../../iiif/mediaResolver';
   import { t } from '../../core/i18n';
@@ -37,11 +36,7 @@
     oncanvaschange?: ((detail: { id: string; canvasIndex: number }) => void) | undefined;
     onopenmanifestmanager?: ((id: string) => void) | undefined;
     onviewportchange?:
-      | ((detail: {
-          id: string;
-          normalized: { x: number; y: number; w: number; h: number };
-          viewBox: ViewBox;
-        }) => void)
+      | ((detail: { id: string; zoomRatio: number; nx: number; ny: number }) => void)
       | undefined;
   }
 
@@ -64,8 +59,10 @@
 
   let viewerRef: ReturnType<typeof ViewerLayout> | null = $state(null);
   let zoomPercent = $state(100);
-  let suppressOutgoingSync = false;
+  let suppressUntil = 0;
   let lastAppliedSyncSeq = -1;
+  let lastBroadcast: { zoomRatio: number; nx: number; ny: number } | null = null;
+  let osdSyncReadyToken = $state(0);
 
   const manifestEntry = $derived(
     windowNode.manifestId ? $manifestsStore[windowNode.manifestId] : undefined,
@@ -122,7 +119,12 @@
     onloadmanifest?.({ id: windowNode.id, manifestId });
   };
 
-  // Subscribe to inner viewer zoom & viewBox events for micro-toolbar readout & Sync Zoom
+  const getOsdViewer = () => {
+    const extension = viewerRef?.getRendererExtension?.();
+    return extension?.kind === 'image' ? extension.viewer : null;
+  };
+
+  // Subscribe to inner viewer zoom readout + rendererReady so we can hook OpenSeadragon directly
   $effect(() => {
     const ref = viewerRef;
     if (!ref || !windowNode.manifestId) return;
@@ -131,59 +133,104 @@
         zoomPercent = Math.max(10, Math.round(payload.zoom * 100));
       }
     });
-    const offViewBox = ref.on('viewBoxChange', (payload) => {
-      if (suppressOutgoingSync || !onviewportchange) return;
-      const size = ref.getContentSize();
-      const normalized =
-        size && size.width > 0 && size.height > 0
-          ? {
-              x: payload.viewBox.x / size.width,
-              y: payload.viewBox.y / size.height,
-              w: payload.viewBox.w / size.width,
-              h: payload.viewBox.h / size.height,
-            }
-          : {
-              x: payload.viewBox.x,
-              y: payload.viewBox.y,
-              w: payload.viewBox.w,
-              h: payload.viewBox.h,
-            };
-      onviewportchange({ id: windowNode.id, normalized, viewBox: payload.viewBox });
+    const offReady = ref.on('rendererReady', () => {
+      osdSyncReadyToken += 1;
     });
+    // Also trigger once in case the renderer was already ready
+    osdSyncReadyToken += 1;
     return () => {
       offZoom();
-      offViewBox();
+      offReady();
     };
   });
 
-  // Apply incoming synchronized viewport changes from sibling panes
+  // Strict single-leader OpenSeadragon animation-frame broadcast (zero echo loop, zero spring fighting)
+  $effect(() => {
+    void osdSyncReadyToken;
+    if (!windowNode.manifestId || !onviewportchange) return;
+    const osd = getOsdViewer();
+    if (!osd) return;
+
+    const emitCurrentFrame = () => {
+      if (!isActive || !onviewportchange) return;
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      if (now < suppressUntil) return;
+      const viewport = osd.viewport;
+      if (!viewport) return;
+      const homeZoom = viewport.getHomeZoom?.();
+      const currentZoom = viewport.getZoom?.(false);
+      const homeBounds = viewport.getHomeBounds?.();
+      const center = viewport.getCenter?.(false);
+      if (
+        !homeZoom ||
+        !(homeZoom > 0) ||
+        !Number.isFinite(currentZoom) ||
+        !homeBounds ||
+        !(homeBounds.width > 0) ||
+        !(homeBounds.height > 0) ||
+        !center
+      ) {
+        return;
+      }
+
+      const zoomRatio = currentZoom / homeZoom;
+      const nx = (center.x - homeBounds.x) / homeBounds.width;
+      const ny = (center.y - homeBounds.y) / homeBounds.height;
+
+      if (
+        lastBroadcast &&
+        Math.abs(zoomRatio - lastBroadcast.zoomRatio) < 0.0004 &&
+        Math.abs(nx - lastBroadcast.nx) < 0.0004 &&
+        Math.abs(ny - lastBroadcast.ny) < 0.0004
+      ) {
+        return;
+      }
+      lastBroadcast = { zoomRatio, nx, ny };
+      onviewportchange({ id: windowNode.id, zoomRatio, nx, ny });
+    };
+
+    osd.addHandler('animation', emitCurrentFrame);
+    osd.addHandler('zoom', emitCurrentFrame);
+    osd.addHandler('pan', emitCurrentFrame);
+    return () => {
+      osd.removeHandler('animation', emitCurrentFrame);
+      osd.removeHandler('zoom', emitCurrentFrame);
+      osd.removeHandler('pan', emitCurrentFrame);
+    };
+  });
+
+  // Apply incoming frame-locked viewport signal directly onto OpenSeadragon (immediately = true)
   $effect(() => {
     const signal = syncedViewport;
-    const ref = viewerRef;
-    if (!signal || !ref || signal.sourceId === windowNode.id || signal.seq === lastAppliedSyncSeq) {
+    if (!signal || signal.sourceId === windowNode.id || signal.seq === lastAppliedSyncSeq) {
       return;
     }
+    const osd = getOsdViewer();
+    const viewport = osd?.viewport;
+    if (!viewport) return;
+
+    const homeZoom = viewport.getHomeZoom?.();
+    const homeBounds = viewport.getHomeBounds?.();
+    if (!homeZoom || !(homeZoom > 0) || !homeBounds || !(homeBounds.width > 0) || !(homeBounds.height > 0)) {
+      return;
+    }
+
     lastAppliedSyncSeq = signal.seq;
-    const size = ref.getContentSize();
-    const targetBox: ViewBox =
-      size && size.width > 0 && size.height > 0
-        ? {
-            x: signal.normalized.x * size.width,
-            y: signal.normalized.y * size.height,
-            w: signal.normalized.w * size.width,
-            h: signal.normalized.h * size.height,
-          }
-        : {
-            x: signal.normalized.x,
-            y: signal.normalized.y,
-            w: signal.normalized.w,
-            h: signal.normalized.h,
-          };
-    suppressOutgoingSync = true;
-    ref.setViewBox(targetBox);
-    queueMicrotask(() => {
-      suppressOutgoingSync = false;
-    });
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    suppressUntil = now + 450;
+
+    const minZoom = viewport.getMinZoom?.() ?? 0.1;
+    const maxZoom = viewport.getMaxZoom?.() ?? 40;
+    const targetZoom = Math.min(maxZoom, Math.max(minZoom, homeZoom * signal.zoomRatio));
+    viewport.zoomTo(targetZoom, undefined, true);
+
+    const targetPoint = viewport.getCenter(true);
+    targetPoint.x = homeBounds.x + signal.nx * homeBounds.width;
+    targetPoint.y = homeBounds.y + signal.ny * homeBounds.height;
+    viewport.panTo(targetPoint, true);
+    viewport.applyConstraints?.(true);
+
+    zoomPercent = Math.max(10, Math.round(signal.zoomRatio * 100));
   });
 
   const handleSwap = (event: MouseEvent) => {
@@ -202,7 +249,16 @@
   class="workspace-window"
   class:workspace-window--active={isActive && totalWindows > 1}
   aria-label={$t('workspace.manifestManager.window', { number: windowNumber })}
-  onpointerdown={() => onfocuswindow?.(windowNode.id)}
+  onpointerdown={() => {
+    lastBroadcast = null;
+    onfocuswindow?.(windowNode.id);
+  }}
+  onwheel={() => {
+    if (!isActive) {
+      lastBroadcast = null;
+      onfocuswindow?.(windowNode.id);
+    }
+  }}
   onfocusin={() => onfocuswindow?.(windowNode.id)}
 >
   <header class="workspace-window__header">
@@ -366,6 +422,8 @@
               title={$t('viewer.toolbar.zoomOut')}
               onclick={(event) => {
                 event.stopPropagation();
+                lastBroadcast = null;
+                onfocuswindow?.(windowNode.id);
                 viewerRef?.zoomOut();
               }}
             >
@@ -378,6 +436,8 @@
               title={$t('viewer.toolbar.zoomIn')}
               onclick={(event) => {
                 event.stopPropagation();
+                lastBroadcast = null;
+                onfocuswindow?.(windowNode.id);
                 viewerRef?.zoomIn();
               }}
             >
@@ -389,6 +449,8 @@
               title={$t('viewer.toolbar.home')}
               onclick={(event) => {
                 event.stopPropagation();
+                lastBroadcast = null;
+                onfocuswindow?.(windowNode.id);
                 viewerRef?.goHome();
               }}
             >

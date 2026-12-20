@@ -6,7 +6,6 @@
     LayoutPanelLeft,
     Link2,
     Rows2,
-    SlidersHorizontal,
     Square,
   } from '@lucide/svelte';
   import type { WorkspaceLayoutPreset } from '../../core/types/workspace';
@@ -39,7 +38,6 @@
     { value: '2x1', labelKey: 'workspace.compare.stacked' },
     { value: '1x2-panel', labelKey: 'workspace.compare.oneByTwo' },
     { value: '2x2', labelKey: 'workspace.compare.grid' },
-    { value: 'curtain', labelKey: 'workspace.compare.curtain' },
   ];
 </script>
 
@@ -60,10 +58,8 @@
           <Rows2 aria-hidden="true" />
         {:else if option.value === '1x2-panel'}
           <LayoutPanelLeft aria-hidden="true" />
-        {:else if option.value === '2x2'}
-          <Grid2x2 aria-hidden="true" />
         {:else}
-          <SlidersHorizontal aria-hidden="true" />
+          <Grid2x2 aria-hidden="true" />
         {/if}
         <span class="compare-bar__label">{$t(option.labelKey)}</span>
       </button>
@@ -75,18 +71,16 @@
   {/if}
 
   <div class="compare-bar__group compare-bar__group--end">
-    {#if activeLayout !== 'curtain'}
-      <button
-        type="button"
-        class="compare-bar__pill"
-        class:compare-bar__pill--active={syncZoom}
-        aria-pressed={syncZoom}
-        onclick={() => onsynczoomtoggle?.()}
-      >
-        <Link2 aria-hidden="true" />
-        <span>{$t('workspace.compare.syncZoom')}</span>
-      </button>
-    {/if}
+    <button
+      type="button"
+      class="compare-bar__pill"
+      class:compare-bar__pill--active={syncZoom}
+      aria-pressed={syncZoom}
+      onclick={() => onsynczoomtoggle?.()}
+    >
+      <Link2 aria-hidden="true" />
+      <span>{$t('workspace.compare.syncZoom')}</span>
+    </button>
 
     <button
       type="button"

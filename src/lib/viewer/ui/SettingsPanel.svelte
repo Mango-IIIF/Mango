@@ -133,7 +133,6 @@
         <option value="2x1">{$t('workspace.compare.stacked')} — 2 × 1</option>
         <option value="1x2-panel">{$t('workspace.compare.oneByTwo')} — 1 + 2</option>
         <option value="2x2">{$t('workspace.compare.grid')} — 2 × 2</option>
-        <option value="curtain">{$t('workspace.compare.curtain')} — 1 | 2</option>
       </select>
     </div>
 
