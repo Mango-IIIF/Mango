@@ -47,4 +47,19 @@ describe('ViewerDock navigation availability', () => {
     expect(target.textContent).toContain('Chapters');
     expect(target.textContent).not.toContain('Collections');
   });
+
+  it('surfaces Compare control and active-state indicators', () => {
+    const target = renderDock({
+      allowTools: true,
+      allowLayers: true,
+      allowAnnotations: true,
+      toolsModified: true,
+      layersModified: true,
+      annotationCount: 5,
+    });
+
+    expect(target.textContent).toContain('Compare');
+    expect(target.querySelectorAll('.viewer-sidebar__dot')).toHaveLength(2);
+    expect(target.querySelector('.viewer-sidebar__count')?.textContent).toBe('5');
+  });
 });

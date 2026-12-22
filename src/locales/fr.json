@@ -113,7 +113,8 @@
         "effects": "Effets",
         "invert": "Inverser",
         "grayscale": "Niveaux de gris",
-        "reset": "Réinitialiser"
+        "reset": "Réinitialiser",
+        "resetFilter": "Réinitialiser {label}"
       },
       "search": {
         "label": "Panneau de recherche",
@@ -149,7 +150,7 @@
         "close": "Fermer les calques",
         "baseImage": "Image de base",
         "layerNumber": "Calque {number}",
-        "solo": "Seul",
+        "solo": "Solo",
         "showOnly": "Afficher uniquement {name}"
       }
     },
@@ -225,7 +226,13 @@
       "canvasAlt": "Canevas {index}",
       "page": "Page {n} : {label}",
       "pages": "Pages",
-      "viewAll": "Voir les {count} pages"
+      "viewAll": "Voir les {count} pages",
+      "scrollLeft": "Faire défiler les miniatures à gauche",
+      "scrollRight": "Faire défiler les miniatures à droite",
+      "backToViewer": "Retour au visualiseur",
+      "filterPlaceholder": "Filtrer les pages…",
+      "filterLabel": "Filtrer les pages",
+      "noMatches": "Aucune page ne correspond au filtre."
     },
     "dock": {
       "gallery": "G",
@@ -282,7 +289,12 @@
       "pageNumber": "Numéro de page",
       "replaceManifest": "Remplacer le manifeste de cette fenêtre",
       "previousCanvas": "Canevas précédent",
-      "nextCanvas": "Canevas suivant"
+      "nextCanvas": "Canevas suivant",
+      "closeWindow": "Fermer la fenêtre",
+      "splitWindow": "Diviser la fenêtre",
+      "maximizeWindow": "Afficher en vue unique",
+      "swapWindow": "Échanger la position de la fenêtre",
+      "resetSplit": "Double-cliquer pour réinitialiser la séparation"
     },
     "emptySlot": {
       "dropZone": "Fenêtre vide",
@@ -311,7 +323,12 @@
       "oneByTwoAnnouncement": "Disposition un et deux sélectionnée. Trois vues sont ouvertes",
       "grid": "Grille",
       "gridAria": "Disposition en grille, 2 par 2",
-      "gridAnnouncement": "Disposition en grille sélectionnée"
+      "gridAnnouncement": "Disposition en grille sélectionnée",
+      "syncZoom": "Synchroniser le zoom",
+      "syncPages": "Synchroniser les pages",
+      "swapPanes": "Permuter les volets",
+      "exitCompare": "Quitter la comparaison",
+      "inspectingPane": "Volet {number}"
     },
     "manifestManager": {
       "ariaLabel": "Gestionnaire de manifestes IIIF",

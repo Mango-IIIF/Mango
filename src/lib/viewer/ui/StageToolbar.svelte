@@ -1,6 +1,13 @@
 <script lang="ts">
   import { getContext } from 'svelte';
-  import { House, RotateCwSquare } from '@lucide/svelte';
+  import {
+    Grid2x2,
+    House,
+    Image,
+    Images,
+    RotateCcwSquare,
+    RotateCwSquare,
+  } from '@lucide/svelte';
   import { t } from '../../core/i18n';
   import type { MediaType } from '../../iiif/mediaResolver';
   import type { ViewingDirection } from '../iiif/behaviors';
@@ -17,6 +24,8 @@
     zoomPercent?: number;
     rotation?: number;
     viewingDirection?: ViewingDirection;
+    layoutMode?: 'single' | 'two-page' | 'continuous' | 'gallery';
+    onlayoutModeChange?: (mode: 'single' | 'two-page' | 'continuous' | 'gallery') => void;
     onhome?: () => void;
     onzoomIn?: () => void;
     onzoomOut?: () => void;
@@ -37,6 +46,8 @@
     zoomPercent = 100,
     rotation = 0,
     viewingDirection = 'left-to-right',
+    layoutMode = 'single',
+    onlayoutModeChange = undefined,
     onhome = undefined,
     onzoomIn = undefined,
     onzoomOut = undefined,
@@ -220,9 +231,23 @@
     aria-label={$t('viewer.toolbar.label')}
     bind:this={toolbarElement}
   >
-    <div class="stage__toolbar-group stage__toolbar-group--single">
+    <div class="stage__toolbar-group">
       <button
-        class="stage__toolbar-button stage__toolbar-button--single"
+        class="stage__toolbar-button"
+        type="button"
+        aria-label={$t('viewer.toolbar.rotateLeft')}
+        title={$t('viewer.toolbar.rotateLeft')}
+        disabled={!canRotate}
+        onclick={() => onrotate?.({ rotation: (rotation + 270) % 360 })}
+      >
+        <RotateCcwSquare
+          class="stage__toolbar-icon"
+          aria-hidden="true"
+          strokeWidth={1.8}
+        />
+      </button>
+      <button
+        class="stage__toolbar-button"
         type="button"
         aria-label={$t('viewer.toolbar.rotateRight')}
         title={$t('viewer.toolbar.rotateRight')}
@@ -381,6 +406,46 @@
         />
       </button>
     </div>
+
+    {#if onlayoutModeChange && totalCanvases > 1}
+      <span class="stage__toolbar-separator" aria-hidden="true"></span>
+
+      <div class="stage__toolbar-group" role="group" aria-label={$t('workspace.pageLayout.group')}>
+        <button
+          class="stage__toolbar-button"
+          class:stage__toolbar-button--active={layoutMode === 'single'}
+          type="button"
+          aria-label={$t('workspace.pageLayout.singleAria')}
+          title={$t('workspace.viewModeSingle')}
+          aria-pressed={layoutMode === 'single'}
+          onclick={() => onlayoutModeChange?.('single')}
+        >
+          <Image class="stage__toolbar-icon" aria-hidden="true" strokeWidth={1.8} />
+        </button>
+        <button
+          class="stage__toolbar-button"
+          class:stage__toolbar-button--active={layoutMode === 'two-page'}
+          type="button"
+          aria-label={$t('workspace.pageLayout.sideBySideAria')}
+          title={$t('workspace.viewModePaged')}
+          aria-pressed={layoutMode === 'two-page'}
+          onclick={() => onlayoutModeChange?.('two-page')}
+        >
+          <Images class="stage__toolbar-icon" aria-hidden="true" strokeWidth={1.8} />
+        </button>
+        <button
+          class="stage__toolbar-button"
+          class:stage__toolbar-button--active={layoutMode === 'gallery'}
+          type="button"
+          aria-label={$t('workspace.pageLayout.galleryAria')}
+          title={$t('workspace.viewModeGallery')}
+          aria-pressed={layoutMode === 'gallery'}
+          onclick={() => onlayoutModeChange?.('gallery')}
+        >
+          <Grid2x2 class="stage__toolbar-icon" aria-hidden="true" strokeWidth={1.8} />
+        </button>
+      </div>
+    {/if}
   </div>
 {/if}
 
@@ -494,6 +559,11 @@
 
   .stage__toolbar-button:hover:not(:disabled) {
     background: var(--viewer-toolbar-button-hover-bg, rgba(255, 255, 255, 0.08));
+  }
+
+  .stage__toolbar-button--active {
+    background: color-mix(in srgb, var(--viewer-accent-2, #5cc2eb) 18%, transparent);
+    color: var(--viewer-accent-2, #5cc2eb);
   }
 
   .stage__toolbar-button:disabled {

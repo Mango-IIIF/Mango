@@ -1,5 +1,12 @@
 <script lang="ts">
-  import { Columns2, Grid2x2, LayoutPanelLeft, Square } from '@lucide/svelte';
+  import {
+    Columns2,
+    Grid2x2,
+    LayoutPanelLeft,
+    Rows2,
+    Square,
+  } from '@lucide/svelte';
+  import type { WorkspaceLayoutPreset } from '../../core/types/workspace';
   import { getViewerContext } from '../context';
   import { t } from '../../core/i18n';
   import PanelCloseButton from './PanelCloseButton.svelte';
@@ -9,7 +16,7 @@
   }
 
   type LayoutOption = {
-    value: '1x1' | '1x2' | '2x1' | '1x2-panel' | '2x2';
+    value: WorkspaceLayoutPreset;
     label: string;
     dimensions: string;
     accessibleName: string;
@@ -45,7 +52,7 @@
     {
       value: '1x2-panel',
       label: $t('workspace.compare.oneByTwo'),
-      dimensions: '1 × 2',
+      dimensions: '1 + 2',
       accessibleName: $t('workspace.compare.oneByTwoAria'),
       announcement: $t('workspace.compare.oneByTwoAnnouncement'),
     },
@@ -112,13 +119,11 @@
           onclick={() => selectLayout(option)}
           onkeydown={(event) => handleLayoutKeydown(event, index)}
         >
-          <span
-            class="layout-card__icon"
-            class:layout-card__icon--stacked={option.value === '2x1'}
-            aria-hidden="true"
-          >
+          <span class="layout-card__icon" aria-hidden="true">
             {#if option.value === '1x1'}
               <Square />
+            {:else if option.value === '2x1'}
+              <Rows2 />
             {:else if option.value === '2x2'}
               <Grid2x2 />
             {:else if option.value === '1x2-panel'}
@@ -170,7 +175,7 @@
   .compare-panel__options {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
+    gap: 8px;
   }
 
   .layout-card {
@@ -178,13 +183,14 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    gap: 10px;
-    min-height: 72px;
-    padding: 12px;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 12px;
-    background: rgba(255, 255, 255, 0.045);
+    gap: 8px;
+    min-height: 66px;
+    padding: 10px;
+    border: 1px solid var(--viewer-card-border, var(--viewer-panel-border));
+    border-radius: var(--viewer-card-radius, 8px);
+    background: var(--viewer-card-bg);
     color: var(--viewer-text);
+    font: inherit;
     text-align: left;
     cursor: pointer;
     transition:
@@ -194,20 +200,14 @@
   }
 
   .layout-card:hover:not(:disabled):not(.layout-card--selected) {
-    border-color: color-mix(in srgb, var(--viewer-accent-2, #2ac7ff) 46%, transparent);
-    background: rgba(255, 255, 255, 0.08);
-  }
-
-  .layout-card:focus-visible {
-    outline: 3px solid color-mix(in srgb, var(--viewer-accent-2, #2ac7ff) 82%, transparent);
-    outline-offset: 3px;
+    border-color: color-mix(in srgb, var(--viewer-accent-2, #5cc2eb) 50%, transparent);
+    background: var(--viewer-card-hover-bg);
   }
 
   .layout-card--selected {
-    border: 2px solid var(--viewer-accent-2, #2ac7ff);
-    padding: 11px;
-    background: color-mix(in srgb, var(--viewer-accent-2, #2ac7ff) 12%, transparent);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--viewer-accent-2, #2ac7ff) 12%, transparent);
+    border-color: var(--viewer-accent-2, #5cc2eb);
+    background: color-mix(in srgb, var(--viewer-accent-2, #5cc2eb) 13%, transparent);
+    box-shadow: inset 0 0 0 1px var(--viewer-accent-2, #5cc2eb);
   }
 
   .layout-card:disabled {
@@ -219,48 +219,40 @@
     order: 2;
     display: grid;
     place-items: center;
-    width: 28px;
-    height: 28px;
-    color: rgba(226, 235, 245, 0.82);
+    width: 24px;
+    height: 24px;
+    color: var(--viewer-muted);
     transition: color 160ms ease;
   }
 
-  .layout-card__icon--stacked {
-    transform: rotate(90deg);
-  }
-
   .layout-card__icon :global(svg) {
-    width: 25px;
-    height: 25px;
+    width: 20px;
+    height: 20px;
     stroke-width: 1.8;
   }
 
   .layout-card:hover:not(:disabled):not(.layout-card--selected) .layout-card__icon,
   .layout-card--selected .layout-card__icon {
-    color: var(--viewer-accent-2, #2ac7ff);
+    color: var(--viewer-accent-2, #5cc2eb);
   }
 
   .layout-card__copy {
     order: 1;
     display: grid;
-    gap: 3px;
+    gap: 2px;
     min-width: 0;
   }
 
   .layout-card__label {
-    color: rgba(235, 242, 250, 0.9);
-    font-size: 12px;
-    font-weight: 650;
+    color: var(--viewer-text);
+    font-size: 11.5px;
+    font-weight: 600;
     line-height: 1.2;
-  }
-
-  .layout-card--selected .layout-card__label {
-    color: var(--viewer-text, #f5fbff);
   }
 
   .layout-card__dimensions {
     color: var(--viewer-muted);
-    font-size: 11px;
+    font-size: 10.5px;
     font-variant-numeric: tabular-nums;
     line-height: 1.2;
   }
@@ -275,36 +267,6 @@
     clip: rect(0, 0, 0, 0);
     white-space: nowrap;
     border: 0;
-  }
-
-  :global(.viewer:is([data-theme='light'], [data-theme='sepia']) .compare-panel .layout-card) {
-    border-color: rgba(34, 48, 65, 0.18);
-    background: rgba(255, 255, 255, 0.72);
-    color: #223041;
-  }
-
-  :global(.viewer:is([data-theme='light'], [data-theme='sepia']) .compare-panel .layout-card:hover:not(:disabled):not(.layout-card--selected)) {
-    border-color: rgba(18, 160, 207, 0.55);
-    background: rgba(236, 247, 252, 0.94);
-  }
-
-  :global(.viewer:is([data-theme='light'], [data-theme='sepia']) .compare-panel .layout-card--selected) {
-    border-color: var(--viewer-accent-2, #159fce);
-    background: color-mix(in srgb, var(--viewer-accent-2, #2ac7ff) 13%, transparent);
-    box-shadow: inset 0 0 0 1px rgba(21, 159, 206, 0.14);
-  }
-
-  :global(.viewer:is([data-theme='light'], [data-theme='sepia']) .compare-panel .layout-card__label) {
-    color: #223041;
-  }
-
-  :global(.viewer:is([data-theme='light'], [data-theme='sepia']) .compare-panel .layout-card__icon) {
-    color: rgba(34, 48, 65, 0.72);
-  }
-
-  :global(.viewer:is([data-theme='light'], [data-theme='sepia']) .compare-panel .layout-card:hover:not(:disabled):not(.layout-card--selected) .layout-card__icon),
-  :global(.viewer:is([data-theme='light'], [data-theme='sepia']) .compare-panel .layout-card--selected .layout-card__icon) {
-    color: var(--viewer-accent-2, #159fce);
   }
 
   @container mango-viewer (max-width: 560px) {

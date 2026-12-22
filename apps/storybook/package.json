@@ -1,0 +1,16 @@
+{
+  "name": "@mango-iiif/storybook",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "STORYBOOK_DISABLE_TELEMETRY=1 storybook dev -p 6006",
+    "build": "STORYBOOK_DISABLE_TELEMETRY=1 storybook build"
+  },
+  "devDependencies": {
+    "@storybook/addon-a11y": "^11.0.7",
+    "@storybook/addon-docs": "^11.0.7",
+    "@storybook/svelte-vite": "^11.0.7",
+    "storybook": "^11.0.7"
+  }
+}

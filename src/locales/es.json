@@ -113,7 +113,8 @@
         "effects": "Efectos",
         "invert": "Invertir",
         "grayscale": "Escala de grises",
-        "reset": "Restablecer"
+        "reset": "Restablecer",
+        "resetFilter": "Restablecer {label}"
       },
       "search": {
         "label": "Panel de búsqueda",
@@ -225,7 +226,13 @@
       "canvasAlt": "Lienzo {index}",
       "page": "Página {n}: {label}",
       "pages": "Páginas",
-      "viewAll": "Ver las {count} páginas"
+      "viewAll": "Ver las {count} páginas",
+      "scrollLeft": "Desplazar miniaturas a la izquierda",
+      "scrollRight": "Desplazar miniaturas a la derecha",
+      "backToViewer": "Volver al visor",
+      "filterPlaceholder": "Filtrar páginas…",
+      "filterLabel": "Filtrar páginas",
+      "noMatches": "Ninguna página coincide con el filtro."
     },
     "dock": {
       "gallery": "G",
@@ -282,7 +289,12 @@
       "pageNumber": "Número de página",
       "replaceManifest": "Reemplazar el manifiesto de esta ventana",
       "previousCanvas": "Lienzo anterior",
-      "nextCanvas": "Lienzo siguiente"
+      "nextCanvas": "Lienzo siguiente",
+      "closeWindow": "Cerrar ventana",
+      "splitWindow": "Dividir ventana",
+      "maximizeWindow": "Enfocar vista única",
+      "swapWindow": "Intercambiar posición de ventana",
+      "resetSplit": "Doble clic para restablecer la división"
     },
     "emptySlot": {
       "dropZone": "Ventana vacía",
@@ -311,7 +323,12 @@
       "oneByTwoAnnouncement": "Diseño de uno y dos seleccionado. Hay tres vistas abiertas",
       "grid": "Cuadrícula",
       "gridAria": "Diseño de cuadrícula, 2 por 2",
-      "gridAnnouncement": "Diseño de cuadrícula seleccionado"
+      "gridAnnouncement": "Diseño de cuadrícula seleccionado",
+      "syncZoom": "Sincronizar zoom",
+      "syncPages": "Sincronizar páginas",
+      "swapPanes": "Intercambiar paneles",
+      "exitCompare": "Salir de comparar",
+      "inspectingPane": "Panel {number}"
     },
     "manifestManager": {
       "ariaLabel": "Gestor de manifiestos IIIF",

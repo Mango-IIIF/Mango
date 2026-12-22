@@ -110,35 +110,44 @@
   .empty-slot {
     height: 100%;
     min-height: 220px;
-    border-radius: 0;
-    border: 1px dashed rgba(133, 167, 198, 0.46);
-    background: linear-gradient(140deg, rgba(9, 22, 35, 0.72), rgba(15, 30, 46, 0.85));
-    padding: 14px;
+    border-radius: var(--viewer-chrome-radius, 0);
+    border: 1px dashed var(--viewer-panel-border-strong, var(--viewer-panel-border));
+    background: var(--viewer-stage, #0d1015);
+    padding: 18px;
     display: grid;
     place-items: center;
+    box-sizing: border-box;
+    transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
   }
 
   .empty-slot--active {
-    border-color: rgba(42, 199, 255, 0.8);
-    box-shadow: inset 0 0 0 1px rgba(42, 199, 255, 0.35);
+    border-color: var(--viewer-accent-2, #5cc2eb);
+    background: color-mix(in srgb, var(--viewer-accent-2, #5cc2eb) 8%, var(--viewer-stage, #0d1015));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--viewer-accent-2, #5cc2eb) 32%, transparent);
   }
 
   .empty-slot__card {
-    width: min(420px, 100%);
+    width: min(380px, 100%);
     display: grid;
     gap: 12px;
     text-align: center;
+    padding: 20px;
+    border-radius: var(--viewer-card-radius, 8px);
+    border: 1px solid var(--viewer-card-border, var(--viewer-panel-border));
+    background: var(--viewer-card-bg);
   }
 
   .empty-slot__icon {
-    font-size: 30px;
+    font-size: 26px;
+    opacity: 0.85;
   }
 
   .empty-slot__title {
     margin: 0;
-    color: #d8e7f8;
+    color: var(--viewer-text);
     font-size: 13px;
-    letter-spacing: 0.04em;
+    font-weight: 500;
+    line-height: 1.45;
   }
 
   .empty-slot__row {
@@ -149,17 +158,24 @@
 
   input,
   button {
-    border-radius: 0;
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    background: rgba(255, 255, 255, 0.08);
-    color: #e6eef8;
-    padding: 9px 10px;
+    border-radius: var(--viewer-control-radius, 6px);
+    border: 1px solid var(--viewer-card-border, var(--viewer-panel-border));
+    background: var(--viewer-surface);
+    color: var(--viewer-text);
+    font: inherit;
+    font-size: 12px;
+    padding: 8px 12px;
   }
 
   button {
     cursor: pointer;
     font-weight: 600;
-    letter-spacing: 0.08em;
+    transition: border-color 140ms ease, background-color 140ms ease;
+  }
+
+  button:hover {
+    border-color: var(--viewer-accent-2, #5cc2eb);
+    background: color-mix(in srgb, var(--viewer-accent-2, #5cc2eb) 12%, var(--viewer-surface));
   }
 
   .empty-slot__library {

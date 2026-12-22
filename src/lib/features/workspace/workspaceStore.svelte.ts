@@ -416,6 +416,47 @@ export class WorkspaceStore {
     this.state = { ...this.state, layout };
   }
 
+  swapPrimaryWindows() {
+    const windows = collectWindows(this.state.layout);
+    if (windows.length < 2) return;
+    const first = windows[0];
+    const second = windows[1];
+    if (!first || !second) return;
+    const windowsById = new Map<string, WindowNode>(
+      windows.map((windowNode) => [windowNode.id, windowNode]),
+    );
+    const layout = swapWindows(this.state.layout, first.id, second.id, windowsById);
+    this.state = {
+      ...this.state,
+      layout,
+    };
+  }
+
+  stepOtherWindows(
+    sourceId: string,
+    delta: number,
+    getMaxIndex: (manifestId: string) => number,
+  ) {
+    if (!delta) return;
+    const updateAll = (node: WorkspaceNode): WorkspaceNode => {
+      if (node.type === 'window') {
+        if (node.id === sourceId || !node.manifestId) return node;
+        const maxIndex = Math.max(0, getMaxIndex(node.manifestId));
+        const nextIndex = Math.min(Math.max(0, node.canvasIndex + delta), maxIndex);
+        if (nextIndex === node.canvasIndex) return node;
+        return { ...node, canvasIndex: nextIndex };
+      }
+      return {
+        ...node,
+        children: node.children.map(updateAll),
+      };
+    };
+    this.state = {
+      ...this.state,
+      layout: updateAll(this.state.layout),
+    };
+  }
+
   get windows(): WindowNode[] {
     return collectWindows(this.state.layout);
   }

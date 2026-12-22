@@ -116,4 +116,21 @@ describe('WorkspaceStore', () => {
       expect(store.layout.children[0].sizes).toEqual([50, 50]);
     }
   });
+
+  it('supports swapping primary windows and synced canvas stepping', () => {
+    const store = new WorkspaceStore('manifest-a');
+    store.setLayoutPreset('1x2');
+
+    expect(store.windows).toHaveLength(2);
+    const [first, second] = store.windows;
+    store.setWindowManifest(second.id, 'manifest-b');
+    store.setWindowCanvasIndex(first.id, 2);
+    store.setWindowCanvasIndex(second.id, 1);
+
+    store.stepOtherWindows(first.id, 2, () => 5);
+    expect(store.findWindow(second.id)?.canvasIndex).toBe(3);
+
+    store.swapPrimaryWindows();
+    expect(store.windows.map((w) => w.manifestId)).toEqual(['manifest-b', 'manifest-a']);
+  });
 });

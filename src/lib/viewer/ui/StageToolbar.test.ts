@@ -30,4 +30,31 @@ describe('StageToolbar', () => {
 
     expect(onrotate).toHaveBeenCalledWith({ rotation: 180 });
   });
+
+  it('requests counter-clockwise rotation and view mode changes', () => {
+    const target = document.createElement('div');
+    document.body.appendChild(target);
+    const onrotate = vi.fn();
+    const onlayoutModeChange = vi.fn();
+    mounted.push(
+      mount(StageToolbar, {
+        target,
+        props: {
+          mediaType: 'image',
+          hasSource: true,
+          totalCanvases: 4,
+          rotation: 0,
+          layoutMode: 'single',
+          onrotate,
+          onlayoutModeChange,
+        },
+      }),
+    );
+
+    target.querySelector<HTMLButtonElement>('[aria-label="Rotate left"]')?.click();
+    expect(onrotate).toHaveBeenCalledWith({ rotation: 270 });
+
+    target.querySelector<HTMLButtonElement>('[aria-label="Side by side page layout"]')?.click();
+    expect(onlayoutModeChange).toHaveBeenCalledWith('two-page');
+  });
 });

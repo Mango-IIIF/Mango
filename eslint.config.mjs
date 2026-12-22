@@ -10,6 +10,7 @@ const ignores = [
   'spec/**',
   'triiiceratops/**',
   '**/.svelte-kit/**',
+  '**/storybook-static/**',
 ];
 
 const sharedGlobals = {

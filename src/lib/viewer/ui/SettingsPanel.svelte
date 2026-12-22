@@ -159,11 +159,12 @@
   }
   select {
     border-radius: var(--viewer-control-radius, 6px);
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid var(--viewer-card-border, var(--viewer-panel-border));
+    background: var(--viewer-card-bg);
     color: var(--viewer-text);
+    font: inherit;
     font-size: 12px;
-    padding: 6px 8px;
+    padding: 7px 9px;
   }
 
   .settings-panel .panel__tabs {
@@ -171,7 +172,7 @@
     flex-wrap: wrap;
     gap: 6px;
     padding: 6px;
-    border-radius: 8px;
+    border-radius: var(--viewer-card-radius, 8px);
   }
 
   .settings-panel .panel__tab {
@@ -179,34 +180,6 @@
     min-width: 72px;
     border-radius: var(--viewer-control-radius, 6px);
     text-align: center;
-  }
-
-  :global(.viewer:is([data-theme='light'], [data-theme='sepia']) .settings-panel .panel__tabs) {
-    background: rgba(255, 255, 255, 0.6);
-    border: 1px solid rgba(34, 48, 65, 0.1);
-  }
-
-  :global(.viewer:is([data-theme='light'], [data-theme='sepia']) .settings-panel .panel__tab) {
-    background: rgba(255, 255, 255, 0.84);
-    color: #223041;
-  }
-
-  :global(.settings-panel .panel__tab--active) {
-    border: 1px solid color-mix(in srgb, var(--viewer-accent-2, #2ac7ff) 64%, transparent);
-    background: color-mix(in srgb, var(--viewer-accent-2, #2ac7ff) 14%, transparent);
-    color: var(--viewer-text, #f5fbff);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--viewer-accent-2, #2ac7ff) 8%, transparent);
-  }
-
-  :global(.viewer:is([data-theme='light'], [data-theme='sepia']) .settings-panel .panel__tab--active) {
-    border-color: var(--viewer-accent-2, #159fce);
-    background: color-mix(in srgb, var(--viewer-accent-2, #2ac7ff) 13%, transparent);
-    color: var(--viewer-text, #16435a);
-  }
-
-  :global(.viewer:is([data-theme='light'], [data-theme='sepia']) .settings-panel select) {
-    border-color: rgba(34, 48, 65, 0.18);
-    background: rgba(255, 255, 255, 0.84);
   }
 
   .page-layout-options {
@@ -222,12 +195,13 @@
     gap: 8px;
     min-height: 48px;
     padding: 8px 10px;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 8px;
-    background: rgba(255, 255, 255, 0.045);
-    color: rgba(235, 242, 250, 0.9);
+    border: 1px solid var(--viewer-card-border, var(--viewer-panel-border));
+    border-radius: var(--viewer-card-radius, 8px);
+    background: var(--viewer-card-bg);
+    color: var(--viewer-text);
+    font: inherit;
     font-size: 11.5px;
-    font-weight: 650;
+    font-weight: 600;
     line-height: 1.2;
     text-align: left;
     cursor: pointer;
@@ -240,55 +214,35 @@
   .page-layout-card :global(svg) {
     width: 18px;
     height: 18px;
-    color: rgba(226, 235, 245, 0.82);
+    color: var(--viewer-muted);
     stroke-width: 1.8;
     transition: color 160ms ease;
   }
 
   .page-layout-card:hover:not(:disabled):not(.page-layout-card--selected) {
-    border-color: color-mix(in srgb, var(--viewer-accent-2, #2ac7ff) 46%, transparent);
-    background: rgba(255, 255, 255, 0.08);
+    border-color: color-mix(in srgb, var(--viewer-accent-2, #5cc2eb) 50%, transparent);
+    background: var(--viewer-card-hover-bg);
   }
 
   .page-layout-card:hover:not(:disabled):not(.page-layout-card--selected) :global(svg),
   .page-layout-card--selected :global(svg) {
-    color: var(--viewer-accent-2, #2ac7ff);
+    color: var(--viewer-accent-2, #5cc2eb);
   }
 
   .page-layout-card--selected {
-    border-color: var(--viewer-accent-2, #2ac7ff);
-    background: color-mix(in srgb, var(--viewer-accent-2, #2ac7ff) 12%, transparent);
-    color: var(--viewer-text, #f5fbff);
-    box-shadow: inset 0 0 0 1px var(--viewer-accent-2, #2ac7ff);
+    border-color: var(--viewer-accent-2, #5cc2eb);
+    background: color-mix(in srgb, var(--viewer-accent-2, #5cc2eb) 13%, transparent);
+    color: var(--viewer-text);
+    box-shadow: inset 0 0 0 1px var(--viewer-accent-2, #5cc2eb);
   }
 
   .page-layout-card:focus-visible {
-    outline: 3px solid color-mix(in srgb, var(--viewer-accent-2, #2ac7ff) 82%, transparent);
-    outline-offset: 3px;
+    outline: 2px solid var(--viewer-focus-ring);
+    outline-offset: 2px;
   }
 
   .page-layout-card:disabled {
     cursor: not-allowed;
-  }
-
-  :global(.viewer:is([data-theme='light'], [data-theme='sepia']) .settings-panel .page-layout-card) {
-    border-color: rgba(34, 48, 65, 0.18);
-    background: rgba(255, 255, 255, 0.72);
-    color: #223041;
-  }
-
-  :global(.viewer:is([data-theme='light'], [data-theme='sepia']) .settings-panel .page-layout-card--selected) {
-    border-color: var(--viewer-accent-2, #159fce);
-    background: color-mix(in srgb, var(--viewer-accent-2, #2ac7ff) 13%, transparent);
-    color: var(--viewer-text, #16435a);
-  }
-
-  :global(.viewer:is([data-theme='light'], [data-theme='sepia'])) .page-layout-card :global(svg) {
-    color: rgba(34, 48, 65, 0.72);
-  }
-
-  :global(.viewer:is([data-theme='light'], [data-theme='sepia'])) .page-layout-card--selected :global(svg) {
-    color: var(--viewer-accent-2, #159fce);
   }
 
   @container mango-viewer (max-width: 560px) {

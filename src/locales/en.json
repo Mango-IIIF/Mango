@@ -113,7 +113,8 @@
         "effects": "Effects",
         "invert": "Invert",
         "grayscale": "Grayscale",
-        "reset": "Reset"
+        "reset": "Reset",
+        "resetFilter": "Reset {label}"
       },
       "search": {
         "label": "Search panel",
@@ -149,7 +150,7 @@
         "close": "Close layers",
         "baseImage": "Base Image",
         "layerNumber": "Layer {number}",
-        "solo": "Only",
+        "solo": "Solo",
         "showOnly": "Show only {name}"
       }
     },
@@ -225,7 +226,13 @@
       "canvasAlt": "Canvas {index}",
       "page": "Page {n}: {label}",
       "pages": "Pages",
-      "viewAll": "View all {count} pages"
+      "viewAll": "View all {count} pages",
+      "scrollLeft": "Scroll thumbnails left",
+      "scrollRight": "Scroll thumbnails right",
+      "backToViewer": "Back to viewer",
+      "filterPlaceholder": "Filter pages…",
+      "filterLabel": "Filter pages",
+      "noMatches": "No pages match your filter."
     },
     "dock": {
       "gallery": "G",
@@ -282,7 +289,12 @@
       "pageNumber": "Page number",
       "replaceManifest": "Replace manifest in this window",
       "previousCanvas": "Previous canvas",
-      "nextCanvas": "Next canvas"
+      "nextCanvas": "Next canvas",
+      "closeWindow": "Close window",
+      "splitWindow": "Split window",
+      "maximizeWindow": "Focus single view",
+      "swapWindow": "Swap window position",
+      "resetSplit": "Double-click to reset split"
     },
     "emptySlot": {
       "dropZone": "Empty workspace window",
@@ -311,7 +323,12 @@
       "oneByTwoAnnouncement": "One-and-two layout selected. Three views are open",
       "grid": "Grid",
       "gridAria": "Grid layout, 2 by 2",
-      "gridAnnouncement": "Grid layout selected"
+      "gridAnnouncement": "Grid layout selected",
+      "syncZoom": "Sync zoom",
+      "syncPages": "Sync pages",
+      "swapPanes": "Swap panes",
+      "exitCompare": "Exit compare",
+      "inspectingPane": "Pane {number}"
     },
     "manifestManager": {
       "ariaLabel": "IIIF manifest manager",

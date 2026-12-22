@@ -113,7 +113,8 @@
         "effects": "特殊効果",
         "invert": "ネガ反転",
         "grayscale": "グレースケール",
-        "reset": "リセット"
+        "reset": "リセット",
+        "resetFilter": "{label}をリセット"
       },
       "search": {
         "label": "検索パネル",
@@ -225,7 +226,13 @@
       "canvasAlt": "キャンバス {index}",
       "page": "ページ {n}: {label}",
       "pages": "ページ",
-      "viewAll": "全 {count} ページを表示"
+      "viewAll": "全 {count} ページを表示",
+      "scrollLeft": "サムネイルを左へスクロール",
+      "scrollRight": "サムネイルを右へスクロール",
+      "backToViewer": "ビューアーに戻る",
+      "filterPlaceholder": "ページを絞り込み…",
+      "filterLabel": "ページを絞り込み",
+      "noMatches": "一致するページがありません。"
     },
     "dock": {
       "gallery": "G",
@@ -282,7 +289,12 @@
       "pageNumber": "ページ番号",
       "replaceManifest": "マニフェストを置換",
       "previousCanvas": "前のキャンバス",
-      "nextCanvas": "次のキャンバス"
+      "nextCanvas": "次のキャンバス",
+      "closeWindow": "ウィンドウを閉じる",
+      "splitWindow": "ウィンドウを分割",
+      "maximizeWindow": "単一ビューに集中",
+      "swapWindow": "ウィンドウ位置を入れ替え",
+      "resetSplit": "ダブルクリックで分割をリセット"
     },
     "emptySlot": {
       "dropZone": "ここにマニフェストをドロップ",
@@ -311,7 +323,12 @@
       "oneByTwoAnnouncement": "1×2スプリット表示が有効になりました",
       "grid": "グリッド",
       "gridAria": "グリッド比較表示",
-      "gridAnnouncement": "グリッド表示が有効になりました"
+      "gridAnnouncement": "グリッド表示が有効になりました",
+      "syncZoom": "ズームを同期",
+      "syncPages": "ページを同期",
+      "swapPanes": "ペインを入れ替え",
+      "exitCompare": "比較を終了",
+      "inspectingPane": "ペイン {number}"
     },
     "manifestManager": {
       "ariaLabel": "IIIFマニフェストマネージャー",
