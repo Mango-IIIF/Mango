@@ -202,4 +202,53 @@ describe('getCanvasAnnotations', () => {
     expect(direct?.text).toBe('Targets painting annotation directly');
     expect(direct?.rect).toEqual({ x: 10, y: 20, w: 30, h: 40 });
   });
+
+  it('preserves AnnotationPage label and temporal range (0103-poetry-reading-annotations)', () => {
+    const poetryManifest = manifesto.parseManifest({
+      '@context': 'http://iiif.io/api/presentation/3/context.json',
+      id: 'https://iiif.io/api/cookbook/recipe/0103-poetry-reading-annotations/manifest.json',
+      type: 'Manifest',
+      items: [
+        {
+          id: 'https://iiif.io/api/cookbook/recipe/0103-poetry-reading-annotations/canvas/1',
+          type: 'Canvas',
+          duration: 707.81,
+          annotations: [
+            {
+              id: 'https://iiif.io/api/cookbook/recipe/0103-poetry-reading-annotations/canvas/1/page1',
+              type: 'AnnotationPage',
+              label: { en: ['Environmental Noise'] },
+              items: [
+                {
+                  id: 'https://iiif.io/api/cookbook/recipe/0103-poetry-reading-annotations/canvas/1/page1/anno2',
+                  type: 'Annotation',
+                  motivation: ['commenting'],
+                  body: [
+                    {
+                      type: 'TextualBody',
+                      value: 'Soft laughter, rustling',
+                      format: 'text/plain',
+                    },
+                  ],
+                  target:
+                    'https://iiif.io/api/cookbook/recipe/0103-poetry-reading-annotations/canvas/1#t=702.0,705.0',
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+
+    const annotations = getCanvasAnnotations(
+      poetryManifest,
+      'https://iiif.io/api/cookbook/recipe/0103-poetry-reading-annotations/canvas/1',
+    );
+    expect(annotations).toHaveLength(1);
+    expect(annotations[0]).toMatchObject({
+      pageLabel: 'Environmental Noise',
+      text: 'Soft laughter, rustling',
+      time: { start: 702, end: 705 },
+    });
+  });
 });

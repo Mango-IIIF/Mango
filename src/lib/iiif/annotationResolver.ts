@@ -94,6 +94,8 @@ export type ResolvedAnnotation = {
   label?: string;
   /** BCP 47 language tag of the selected `label`, when known. */
   labelLanguage?: string;
+  /** Display label of the enclosing AnnotationPage (e.g. "Environmental Noise" in Cookbook 0103). */
+  pageLabel?: string;
   /** Private note. Mango application data, never a body. See `profile.ts`. */
   notes?: string;
   tags?: string[];
@@ -115,6 +117,64 @@ export type ResolvedAnnotation = {
   provenance?: AnnotationProvenance;
   editability?: AnnotationEditability;
   diagnostics?: Diagnostic[];
+};
+
+/**
+ * Extracts the id from an IIIF identifiable value (string, {id}, or {@id})
+ */
+const extractPlainLangLabel = (value: unknown): string | undefined => {
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    return trimmed || undefined;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      if (typeof item === 'string' && item.trim()) return item.trim();
+      const rec = asRecord(item);
+      const val = rec?.['@value'] ?? rec?.value;
+      if (typeof val === 'string' && val.trim()) return val.trim();
+    }
+    return undefined;
+  }
+  const rec = asRecord(value);
+  if (!rec) return undefined;
+  const preferredKeys = ['en', 'none', ...Object.keys(rec)];
+  for (const key of preferredKeys) {
+    const entry = rec[key];
+    const resolved = extractPlainLangLabel(entry);
+    if (resolved) return resolved;
+  }
+  return undefined;
+};
+
+const readPageLabel = (page: unknown): string | undefined => {
+  const rec = asRecord(page);
+  if (!rec) return undefined;
+  const raw = readProp(page, 'label');
+  const fromProp = extractPlainLangLabel(raw);
+  if (fromProp) return fromProp;
+  const getLabel = rec.getLabel;
+  if (typeof getLabel === 'function') {
+    const labelObj = (getLabel as () => unknown).call(page);
+    if (Array.isArray(labelObj)) {
+      for (const item of labelObj) {
+        const itemRec = asRecord(item);
+        const val = itemRec?.value ?? itemRec?.['@value'];
+        if (typeof val === 'string' && val.trim()) return val.trim();
+      }
+    }
+    const fromGetter = extractPlainLangLabel(labelObj);
+    if (fromGetter) return fromGetter;
+  }
+  return undefined;
+};
+
+const withPageLabel = (
+  resolved: ResolvedAnnotation | null,
+  pageLabel?: string,
+): ResolvedAnnotation | null => {
+  if (!resolved || !pageLabel || resolved.pageLabel) return resolved;
+  return { ...resolved, pageLabel };
 };
 
 /**
@@ -437,6 +497,7 @@ export const getCanvasAnnotations = (
   if (typeof canvasObj.getAnnotations === 'function') {
     const annotationPages = canvasObj.getAnnotations();
     for (const page of annotationPages) {
+      const pageLabel = readPageLabel(page);
       const pageObj = page as {
         getItems?: () => unknown[];
         items?: unknown[];
@@ -449,13 +510,16 @@ export const getCanvasAnnotations = (
 
       for (const annotation of items) {
         pushUnique(
-          resolveAnnotation(
-            annotation,
-            resolvedCanvasId,
-            fallback,
-            'manifest',
-            manifestId,
-            allowedTargetIds,
+          withPageLabel(
+            resolveAnnotation(
+              annotation,
+              resolvedCanvasId,
+              fallback,
+              'manifest',
+              manifestId,
+              allowedTargetIds,
+            ),
+            pageLabel,
           ),
         );
       }
@@ -465,15 +529,19 @@ export const getCanvasAnnotations = (
   // Also check annotations attached directly to painting annotations or painted
   // image/Choice bodies (IIIF Cookbook recipe 0326).
   for (const entry of collectNestedAnnotationEntries(canvas)) {
+    const pageLabel = readPageLabel(entry);
     for (const annotation of collectAnnotationItems(entry)) {
       pushUnique(
-        resolveAnnotation(
-          annotation,
-          resolvedCanvasId,
-          fallback,
-          'manifest',
-          manifestId,
-          allowedTargetIds,
+        withPageLabel(
+          resolveAnnotation(
+            annotation,
+            resolvedCanvasId,
+            fallback,
+            'manifest',
+            manifestId,
+            allowedTargetIds,
+          ),
+          pageLabel,
         ),
       );
     }
@@ -486,17 +554,21 @@ export const getCanvasAnnotations = (
     const otherContent = canvasWithProperties.getProperty('otherContent');
     if (Array.isArray(otherContent)) {
       for (const annotationList of otherContent) {
+        const pageLabel = readPageLabel(annotationList);
         // Each annotation list can have 'resources' (v2) or 'items'
         const annotations = collectAnnotationItems(annotationList);
         for (const annotation of annotations) {
           pushUnique(
-            resolveAnnotation(
-              annotation,
-              resolvedCanvasId,
-              fallback,
-              'manifest',
-              manifestId,
-              allowedTargetIds,
+            withPageLabel(
+              resolveAnnotation(
+                annotation,
+                resolvedCanvasId,
+                fallback,
+                'manifest',
+                manifestId,
+                allowedTargetIds,
+              ),
+              pageLabel,
             ),
           );
         }
@@ -506,6 +578,7 @@ export const getCanvasAnnotations = (
 
   // Also check inline manifest-level annotations (IIIF Presentation 3.0)
   for (const page of collectInlineManifestAnnotationPages(manifestoObject, manifestJson)) {
+    const pageLabel = readPageLabel(page);
     const pageObj = page as {
       getItems?: () => unknown[];
       items?: unknown[];
@@ -518,13 +591,16 @@ export const getCanvasAnnotations = (
     const items = Array.isArray(rawItems) ? rawItems : [];
     for (const annotation of items) {
       pushUnique(
-        resolveAnnotation(
-          annotation,
-          resolvedCanvasId,
-          fallback,
-          'manifest',
-          manifestId,
-          allowedTargetIds,
+        withPageLabel(
+          resolveAnnotation(
+            annotation,
+            resolvedCanvasId,
+            fallback,
+            'manifest',
+            manifestId,
+            allowedTargetIds,
+          ),
+          pageLabel,
         ),
       );
     }
@@ -549,15 +625,19 @@ export const getAnnotationPageAnnotations = (
 ): ResolvedAnnotation[] => {
   const results: ResolvedAnnotation[] = [];
   const fallback = { value: 0 };
+  const pageLabel = readPageLabel(pageJson);
   const items = collectAnnotationItems(pageJson);
   for (const annotation of items) {
-    const resolved = resolveAnnotation(
-      annotation,
-      canvasId,
-      fallback,
-      provenance,
-      manifestId,
-      allowedTargetIds,
+    const resolved = withPageLabel(
+      resolveAnnotation(
+        annotation,
+        canvasId,
+        fallback,
+        provenance,
+        manifestId,
+        allowedTargetIds,
+      ),
+      pageLabel,
     );
     if (resolved) results.push(resolved);
   }

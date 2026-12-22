@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { readable } from 'svelte/store';
   import { formatTime } from '@mango-iiif/annotation/model';
   import { getViewerContext } from '../context';
   import { t } from '../../core/i18n';
@@ -8,7 +9,11 @@
     selectClassifications,
     selectDisplayBodies,
   } from '../../features/annotations/canonical';
-  import type { AnnotationBody, ResolvedAnnotation } from '../../iiif/annotationResolver';
+  import type {
+    AnnotationBody,
+    AnnotationTime,
+    ResolvedAnnotation,
+  } from '../../iiif/annotationResolver';
   import PanelCloseButton from './PanelCloseButton.svelte';
 
   interface Props {
@@ -27,6 +32,7 @@
   const { overlayAnnotations, uiLocale, metadataLocale, mediaType } = viewer.derived;
   const listAnnotations = viewer.derived.displayAnnotations ?? overlayAnnotations;
   const { activeAnnotationId, keepAnnotationsVisible } = viewer.state;
+  const mediaTime = viewer.state.mediaTime ?? readable(0);
   const controller = viewer.controller;
   const isAVMedia = $derived($mediaType === 'audio' || $mediaType === 'video');
 
@@ -60,6 +66,20 @@
   const formatTimestamp = (seconds: number): string =>
     formatTime(seconds, { padHours: true });
 
+  const formatTimeRange = (time: AnnotationTime): string =>
+    time.end !== undefined && time.end > time.start
+      ? `${formatTimestamp(time.start)} – ${formatTimestamp(time.end)}`
+      : formatTimestamp(time.start);
+
+  const isPlayingAtTime = (annotation: ResolvedAnnotation, currentTime: number): boolean => {
+    if (!isAVMedia || !annotation.time) return false;
+    const { start, end } = annotation.time;
+    if (end !== undefined && end > start) {
+      return currentTime >= start && currentTime <= end;
+    }
+    return currentTime >= start && currentTime <= start + 1;
+  };
+
   const selectAnnotation = (id: string) => {
     controller.handleAnnotationSelect({ id });
   };
@@ -70,12 +90,19 @@
   {@const headingLang = headingLanguageFor(annotation)}
   {@const classifications = selectClassifications(annotation.bodies, preferredLanguages)}
   {@const displayBodies = selectDisplayBodies(annotation.bodies, preferredLanguages, heading)}
-  {#if annotation.motivation?.includes('tagging') || classifications.length > 0 || annotation.time}
+  {@const pageLabel = annotation.pageLabel?.trim()}
+  {@const showPageLabel = Boolean(pageLabel && !classifications.includes(pageLabel))}
+  {#if annotation.motivation?.includes('tagging') || classifications.length > 0 || showPageLabel || annotation.time}
     <div class="annotation-list__header">
-      {#if annotation.motivation?.includes('tagging') || classifications.length > 0}
+      {#if annotation.motivation?.includes('tagging') || classifications.length > 0 || showPageLabel}
         <div class="annotation-list__badges">
           {#if annotation.motivation?.includes('tagging')}
             <span class="annotation-list__badge">{$t('viewer.panels.annotations.tag')}</span>
+          {/if}
+          {#if showPageLabel}
+            <span class="annotation-list__badge annotation-list__badge--classification">
+              {pageLabel}
+            </span>
           {/if}
           {#each classifications as classification (classification)}
             <span class="annotation-list__badge annotation-list__badge--classification">
@@ -86,7 +113,7 @@
       {/if}
       {#if annotation.time}
         <time class="annotation-list__meta">
-          {formatTimestamp(annotation.time.start)}
+          {formatTimeRange(annotation.time)}
         </time>
       {/if}
     </div>
@@ -175,10 +202,12 @@
     {:else}
       <ul class="annotation-list">
         {#each $listAnnotations as annotation}
+          {@const playingActive = isPlayingAtTime(annotation, $mediaTime)}
           <li
             class="annotation-list__item {annotation.motivation?.includes('tagging') ? 'annotation-list__item--tag' : ''}"
             class:annotation-list__item--placed={isPlaced(annotation)}
-            class:annotation-list__item--active={annotation.id === $activeAnnotationId}
+            class:annotation-list__item--active={annotation.id === $activeAnnotationId || playingActive}
+            aria-current={playingActive ? 'time' : undefined}
           >
             {#if isSelectable(annotation)}
               <button

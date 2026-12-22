@@ -590,9 +590,9 @@
       "name": "Scholarly Annotation of a Poetry Reading",
       "url": "https://iiif.io/api/cookbook/recipe/0103-poetry-reading-annotations/",
       "manifest": "https://iiif.io/api/cookbook/recipe/0103-poetry-reading-annotations/manifest.json",
-      "support": "Partial",
+      "support": "Yes",
       "github": "https://github.com/Mango-IIIF/Mango/issues/35",
-      "notes": "Fully supported. Annotations with temporal targets are displayed in sync with audio playback. Does not display all possible annotations."
+      "notes": "Fully supported. Commenting annotations with temporal targets display their AnnotationPage label and time range, seek playback on click, and highlight in sync with audio playback."
     },
     {
       "categoryIds": [
