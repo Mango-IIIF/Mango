@@ -140,7 +140,8 @@
         "resourceTitle": "タイトル",
         "homepage": "ホームページ",
         "seeAlso": "関連メタデータ",
-        "rendering": "代替フォーマット"
+        "rendering": "代替フォーマット",
+        "currentPage": "現在のページ"
       },
       "layers": {
         "label": "レイヤーパネル",

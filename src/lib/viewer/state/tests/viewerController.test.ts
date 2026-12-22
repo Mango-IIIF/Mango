@@ -149,4 +149,40 @@ describe('viewerController start canvas (0202-start-canvas)', () => {
     expect(get(state.selectedCanvasIndex)).toBe(0);
     controller.destroy();
   });
+
+  it('applies manifest continuous and individuals behaviors to layoutMode (0011)', () => {
+    const manifestId = 'https://example.org/continuous-scroll';
+    const json = {
+      '@context': 'http://iiif.io/api/presentation/3/context.json',
+      id: manifestId,
+      type: 'Manifest',
+      label: { en: ['Scroll'] },
+      behavior: ['continuous'],
+      items: [
+        { id: `${manifestId}/canvas/p1`, type: 'Canvas', width: 1000, height: 1500, items: [] },
+        { id: `${manifestId}/canvas/p2`, type: 'Canvas', width: 1000, height: 1500, items: [] },
+      ],
+    };
+    const parsed = manifesto.parseManifest(json);
+    manifestsStore.set({
+      [manifestId]: {
+        id: manifestId,
+        json,
+        manifesto: parsed,
+        resourceType: 'manifest',
+        canvases: [
+          { id: `${manifestId}/canvas/p1`, index: 0 },
+          { id: `${manifestId}/canvas/p2`, index: 1 },
+        ],
+        isFetching: false,
+      },
+    });
+
+    const state = createViewerState({ manifestId });
+    const derived = createViewerDerived(state);
+    const controller = createViewerController({ state, derived, dispatch: () => undefined });
+
+    expect(get(state.layoutMode)).toBe('continuous');
+    controller.destroy();
+  });
 });

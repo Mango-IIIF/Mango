@@ -1,6 +1,22 @@
 import type { ManifestoManifest } from "./manifestoAdapter";
+import { findRawCanvasJson } from "./behaviors";
 
-export type ManifestMetadataItem = { label: string; value: string };
+export type ManifestMetadataItem = {
+  label: string;
+  value: string;
+  /** Individual values when a IIIF language map array carries multiple entries (0118). */
+  values?: string[];
+};
+export type CanvasMetadataSummary = {
+  label: string;
+  summary: string;
+  attribution: ManifestAttribution;
+  licence: string;
+  metadata: ManifestMetadataItem[];
+  homepages: ManifestLinkResource[];
+  seeAlso: ManifestLinkResource[];
+  renderings: ManifestLinkResource[];
+};
 export type ManifestAttribution = { label: string; value: string };
 export type ManifestProvider = {
   id: string;
@@ -55,50 +71,65 @@ const call = (value: unknown, method: string): unknown => {
 const resolveResourceId = (value: unknown): string =>
   normaliseLangValue(property(value, "id") ?? property(value, "@id"), "en");
 
-const normaliseLangValue = (value: unknown, locale: string): string => {
-  if (value == null) return "";
+const normaliseLangValues = (value: unknown, locale: string): string[] => {
+  if (value == null) return [];
   if (typeof value === "string" || typeof value === "number") {
-    return String(value);
+    const text = String(value).trim();
+    return text ? [text] : [];
   }
   if (Array.isArray(value)) {
-    if (value.length === 0) return "";
+    if (value.length === 0) return [];
     const first = value[0];
     if (first && typeof first === "object" && "value" in first) {
-      const match =
-        value.find(
-          (entry) => entry?.locale === locale || entry?.language === locale,
-        ) ||
-        value.find(
-          (entry) => entry?.locale === "en" || entry?.language === "en",
-        ) ||
-        value.find((entry) => !entry?.locale && !entry?.language) ||
-        first;
-      return normaliseLangValue(
-        (match as { value?: unknown })?.value ?? match,
-        locale,
+      const languageKey = locale?.split("-")[0] ?? locale;
+      const matches = value.filter(
+        (entry) =>
+          entry?.locale === locale ||
+          entry?.language === locale ||
+          entry?.locale === languageKey ||
+          entry?.language === languageKey,
+      );
+      const fallback =
+        matches.length > 0
+          ? matches
+          : value.filter(
+              (entry) => entry?.locale === "en" || entry?.language === "en",
+            );
+      const chosen =
+        fallback.length > 0
+          ? fallback
+          : value.filter((entry) => !entry?.locale && !entry?.language);
+      const selected = chosen.length > 0 ? chosen : [first];
+      return selected.flatMap((entry) =>
+        normaliseLangValues((entry as { value?: unknown })?.value ?? entry, locale),
       );
     }
-    return value
-      .map((entry) => normaliseLangValue(entry, locale))
-      .filter(Boolean)
-      .join(" ");
+    return value.flatMap((entry) => normaliseLangValues(entry, locale));
   }
   if (typeof value === "object") {
     if ("value" in value) {
-      return normaliseLangValue((value as { value?: unknown }).value, locale);
+      return normaliseLangValues((value as { value?: unknown }).value, locale);
+    }
+    if ("@value" in value) {
+      return normaliseLangValues((value as { "@value"?: unknown })["@value"], locale);
     }
     const map = value as Record<string, unknown>;
     const languageKey = locale?.split("-")[0] ?? locale;
-    if (locale && map[locale]) return normaliseLangValue(map[locale], locale);
+    if (locale && map[locale]) return normaliseLangValues(map[locale], locale);
     if (languageKey && map[languageKey]) {
-      return normaliseLangValue(map[languageKey], locale);
+      return normaliseLangValues(map[languageKey], locale);
     }
-    if (map.en) return normaliseLangValue(map.en, locale);
+    if (map.en) return normaliseLangValues(map.en, locale);
+    if (map.none) return normaliseLangValues(map.none, locale);
     const firstKey = Object.keys(map)[0];
-    if (firstKey) return normaliseLangValue(map[firstKey], locale);
+    if (firstKey) return normaliseLangValues(map[firstKey], locale);
   }
-  return String(value);
+  const fallback = String(value).trim();
+  return fallback ? [fallback] : [];
 };
+
+const normaliseLangValue = (value: unknown, locale: string): string =>
+  normaliseLangValues(value, locale).join(" ");
 
 export const resolveMetadataItems = (
   manifestoObject: ManifestoManifest | undefined,
@@ -122,11 +153,73 @@ export const resolveMetadataItems = (
         property(manifestoItem, "value") ??
         call(manifestoItem, "getValue");
       const label = normaliseLangValue(labelSource, locale);
-      const value = normaliseLangValue(valueSource, locale);
+      const values = normaliseLangValues(valueSource, locale);
+      const value = values.join(" ");
       if (!label && !value) return null;
-      return { label, value };
+      return values.length > 1 ? { label, value, values } : { label, value };
     })
     .filter((item): item is ManifestMetadataItem => item !== null);
+};
+
+/**
+ * Resolves metadata, summary, requiredStatement, rights, homepage, seeAlso, and
+ * rendering properties defined directly on the active Canvas (Cookbook recipe 0029).
+ */
+export const resolveCanvasMetadata = (
+  manifestJson: unknown,
+  canvasId: string | undefined,
+  canvasIndex: number,
+  locale: string,
+): CanvasMetadataSummary | null => {
+  const rawCanvas = findRawCanvasJson(manifestJson, canvasId, canvasIndex);
+  if (!rawCanvas) return null;
+
+  const label = normaliseLangValue(property(rawCanvas, "label"), locale);
+  const summary = normaliseLangValue(
+    property(rawCanvas, "summary") ?? property(rawCanvas, "description"),
+    locale,
+  );
+  const rawRequired = property(rawCanvas, "requiredStatement");
+  const attribution: ManifestAttribution = {
+    label: normaliseLangValue(property(rawRequired, "label"), locale),
+    value: normaliseLangValue(
+      property(rawRequired, "value") ?? property(rawCanvas, "attribution"),
+      locale,
+    ),
+  };
+  const licence = normaliseLangValue(
+    property(rawCanvas, "rights") ?? property(rawCanvas, "license"),
+    locale,
+  );
+  const metadata = resolveMetadataItems(undefined, rawCanvas, locale);
+  const homepages = resolveLinkResources(
+    property(rawCanvas, "homepage") ?? property(rawCanvas, "related"),
+    locale,
+  );
+  const seeAlso = resolveLinkResources(property(rawCanvas, "seeAlso"), locale);
+  const renderings = resolveLinkResources(property(rawCanvas, "rendering"), locale);
+
+  const hasDetails =
+    Boolean(summary) ||
+    Boolean(attribution.value) ||
+    Boolean(licence) ||
+    metadata.length > 0 ||
+    homepages.length > 0 ||
+    seeAlso.length > 0 ||
+    renderings.length > 0;
+
+  if (!hasDetails) return null;
+
+  return {
+    label,
+    summary,
+    attribution,
+    licence,
+    metadata,
+    homepages,
+    seeAlso,
+    renderings,
+  };
 };
 
 export const resolveManifestTitle = (

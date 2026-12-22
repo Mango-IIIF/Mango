@@ -19,7 +19,7 @@
   }: Props = $props();
 
   const viewer = getViewerContext();
-  const { canvases, canvasThumbnails } = viewer.derived;
+  const { canvases, canvasThumbnails, viewingDirection } = viewer.derived;
   const { selectedCanvasIndex } = viewer.state;
 </script>
 
@@ -34,6 +34,7 @@
       canvases={$canvases}
       canvasThumbnails={$canvasThumbnails}
       selectedCanvasIndex={$selectedCanvasIndex}
+      viewingDirection={$viewingDirection}
       {oncanvasSelect}
       {onviewall}
     />

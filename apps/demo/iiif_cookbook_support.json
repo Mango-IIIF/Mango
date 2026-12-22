@@ -250,9 +250,9 @@
       "name": "Viewing direction and Its Effect on Navigation (viewingDirection)",
       "url": "https://iiif.io/api/cookbook/recipe/0010-book-2-viewing-direction/",
       "manifest": "https://iiif.io/api/cookbook/recipe/0010-book-2-viewing-direction/manifest-rtl.json",
-      "support": "No",
+      "support": "Yes",
       "github": "https://github.com/Mango-IIIF/Mango/issues/17",
-      "notes": "viewingDirection is not yet parsed or applied to page-spread ordering, navigation direction, or continuous scroll orientation."
+      "notes": "Fully supported. Applies viewingDirection (left-to-right, right-to-left, top-to-bottom, bottom-to-top) to two-page spreads, continuous scroll orientation, navigation arrows, and thumbnail strip direction."
     },
     {
       "categoryIds": [
@@ -262,9 +262,9 @@
       "name": "Book 'behavior' Variations (continuous, individuals) (behaviorimage)",
       "url": "https://iiif.io/api/cookbook/recipe/0011-book-3-behavior/",
       "manifest": "https://iiif.io/api/cookbook/recipe/0011-book-3-behavior/manifest-continuous.json",
-      "support": "Partial",
+      "support": "Yes",
       "github": "https://github.com/Mango-IIIF/Mango/issues/18",
-      "notes": "Supports individual page views, but continuous page layouts are basic."
+      "notes": "Fully supported. Respects paged, individuals, and continuous manifest behaviors for initial layout selection and page spread grouping."
     },
     {
       "categoryIds": [
@@ -312,9 +312,9 @@
       "name": "Metadata on any Resource (metadata)",
       "url": "https://iiif.io/api/cookbook/recipe/0029-metadata-anywhere/",
       "manifest": "https://iiif.io/api/cookbook/recipe/0029-metadata-anywhere/manifest.json",
-      "support": "Partial",
+      "support": "Yes",
       "github": "https://github.com/Mango-IIIF/Mango/issues/25",
-      "notes": "Does not display all fields in manifest."
+      "notes": "Fully supported. Displays manifest-level and active canvas-level metadata, summaries, rights, attribution, homepage, rendering, and seeAlso fields in the metadata panel."
     },
     {
       "categoryIds": [
@@ -372,7 +372,7 @@
       "url": "https://iiif.io/api/cookbook/recipe/0118-multivalue/",
       "manifest": "https://iiif.io/api/cookbook/recipe/0118-multivalue/manifest.json",
       "support": "Yes",
-      "notes": "Fully supported. Handles multiple localized entries and lets the user toggle active language displays."
+      "notes": "Fully supported. Preserves multi-value language map entries as distinct lines in the metadata panel while selecting the active locale."
     },
     {
       "categoryIds": [
@@ -418,9 +418,9 @@
       "name": "Table of Contents for Book Chapters (structures)",
       "url": "https://iiif.io/api/cookbook/recipe/0024-book-4-toc/",
       "manifest": "https://iiif.io/api/cookbook/recipe/0024-book-4-toc/manifest.json",
-      "support": "No",
+      "support": "Yes",
       "github": "https://github.com/Mango-IIIF/Mango/issues/23",
-      "notes": "Not yet supported."
+      "notes": "Fully supported. Renders Presentation 2 and 3 Range hierarchies in the Contents panel with expandable sections, active canvas tracking, and canvas/region navigation."
     },
     {
       "categoryIds": [
@@ -466,8 +466,8 @@
       "name": "Multiple Volumes in a Single Bound Volume",
       "url": "https://iiif.io/api/cookbook/recipe/0031-bound-multivolume/",
       "manifest": "https://iiif.io/api/cookbook/recipe/0031-bound-multivolume/manifest.json",
-      "support": "Partial",
-      "notes": "The canvases render and can be navigated sequentially, but Mango does not yet expose the image-based Range hierarchy as the volume index required by this recipe."
+      "support": "Yes",
+      "notes": "Fully supported. Renders the manifest's Range hierarchy in the Contents panel as an interactive volume and section index."
     },
     {
       "categoryIds": [
@@ -489,9 +489,9 @@
       "name": "Foldouts, Flaps, and Maps (behavior)",
       "url": "https://iiif.io/api/cookbook/recipe/0035-foldouts/",
       "manifest": "https://iiif.io/api/cookbook/recipe/0035-foldouts/manifest.json",
-      "support": "Partial",
+      "support": "Yes",
       "github": "https://github.com/Mango-IIIF/Mango/issues/28",
-      "notes": "Renders these as separate canvases, but layout presets for overlapping foldouts or flaps are not automated."
+      "notes": "Fully supported. Honors non-paged and facing-pages canvas behaviors in two-page spreads (keeping solo pages and foldouts out of pairs) and scales paired canvases proportionally by height."
     },
     {
       "categoryIds": [

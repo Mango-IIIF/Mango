@@ -43,6 +43,7 @@
   const manifestHomepages = viewer.derived.manifestHomepages ?? readable([]);
   const manifestSeeAlso = viewer.derived.manifestSeeAlso ?? readable([]);
   const manifestRenderings = viewer.derived.manifestRenderings ?? readable([]);
+  const canvasMetadata = viewer.derived.canvasMetadata ?? readable(null);
 
   let mapElement: HTMLDivElement;
   let map: OlMap | undefined;
@@ -268,13 +269,107 @@
         {#each $manifestMetadata as item}
           <dt class="metadata__term">{item.label}</dt>
           <dd class="metadata__value">
-            {@html sanitizeHtml(item.value)}
+            {#if item.values && item.values.length > 1}
+              {#each item.values as val}
+                <div class="metadata__value-line">{@html sanitizeHtml(val)}</div>
+              {/each}
+            {:else}
+              {@html sanitizeHtml(item.value)}
+            {/if}
           </dd>
         {/each}
       </dl>
-    {:else if !$manifestDescription && !$manifestAttribution.value && !$manifestLicence && $manifestProviders.length === 0 && !$manifestGeoLocation && $manifestHomepages.length === 0 && $manifestRenderings.length === 0 && $manifestSeeAlso.length === 0}
+    {:else if !$manifestDescription && !$manifestAttribution.value && !$manifestLicence && $manifestProviders.length === 0 && !$manifestGeoLocation && $manifestHomepages.length === 0 && $manifestRenderings.length === 0 && $manifestSeeAlso.length === 0 && !$canvasMetadata}
       <div class="panel__empty">
         {$t('viewer.panels.metadata.empty')}
+      </div>
+    {/if}
+
+    {#if $canvasMetadata}
+      <div class="metadata__canvas-section">
+        <div class="metadata__canvas-heading">
+          {$t('viewer.panels.metadata.currentPage')}
+          {#if $canvasMetadata.label}
+            <span class="metadata__canvas-label">— {$canvasMetadata.label}</span>
+          {/if}
+        </div>
+        {#if $canvasMetadata.summary}
+          <div class="metadata__description">
+            {@html sanitizeHtml($canvasMetadata.summary)}
+          </div>
+        {/if}
+        {#if $canvasMetadata.attribution.value}
+          <div class="metadata__block">
+            <div class="metadata__block-title">
+              {$canvasMetadata.attribution.label || $t('viewer.panels.metadata.attribution')}
+            </div>
+            <div class="metadata__block-value">
+              {@html sanitizeHtml($canvasMetadata.attribution.value)}
+            </div>
+          </div>
+        {/if}
+        {#if $canvasMetadata.licence}
+          <div class="metadata__block">
+            <div class="metadata__block-title">{$t('viewer.panels.metadata.license')}</div>
+            <div class="metadata__block-value">
+              <a class="metadata__link" href={$canvasMetadata.licence} target="_blank" rel="noreferrer">
+                {$canvasMetadata.licence}
+              </a>
+            </div>
+          </div>
+        {/if}
+        {#if $canvasMetadata.homepages.length > 0}
+          <div class="metadata__block">
+            <div class="metadata__block-title">{$t('viewer.panels.metadata.homepage')}</div>
+            <div class="metadata__links">
+              {#each $canvasMetadata.homepages as page (page.id)}
+                <a class="metadata__link" href={page.id} target="_blank" rel="noreferrer">
+                  {page.label || page.id}
+                </a>
+              {/each}
+            </div>
+          </div>
+        {/if}
+        {#if $canvasMetadata.renderings.length > 0}
+          <div class="metadata__block">
+            <div class="metadata__block-title">{$t('viewer.panels.metadata.rendering')}</div>
+            <div class="metadata__links">
+              {#each $canvasMetadata.renderings as item (item.id)}
+                <a class="metadata__link" href={item.id} target="_blank" rel="noreferrer">
+                  {item.label || item.id}{#if item.format} ({item.format}){/if}
+                </a>
+              {/each}
+            </div>
+          </div>
+        {/if}
+        {#if $canvasMetadata.seeAlso.length > 0}
+          <div class="metadata__block">
+            <div class="metadata__block-title">{$t('viewer.panels.metadata.seeAlso')}</div>
+            <div class="metadata__links">
+              {#each $canvasMetadata.seeAlso as item (item.id)}
+                <a class="metadata__link" href={item.id} target="_blank" rel="noreferrer">
+                  {item.label || item.id}{#if item.format} ({item.format}){/if}
+                </a>
+              {/each}
+            </div>
+          </div>
+        {/if}
+        {#if $canvasMetadata.metadata.length > 0}
+          <dl class="metadata__list">
+            {#each $canvasMetadata.metadata as item}
+              <dt class="metadata__term">{item.label}</dt>
+              <dd class="metadata__value">
+                {#if item.values && item.values.length > 1}
+                  {#each item.values as val}
+                    <div class="metadata__value-line">{@html sanitizeHtml(val)}</div>
+                  {/each}
+                {:else}
+                  {@html sanitizeHtml(item.value)}
+                {/if}
+              </dd>
+            {/each}
+          </dl>
+        {/if}
       </div>
     {/if}
   </div>
@@ -357,6 +452,33 @@
 
   .metadata__value:last-child {
     margin-bottom: 0;
+  }
+
+  .metadata__value-line + .metadata__value-line {
+    margin-top: 4px;
+  }
+
+  .metadata__canvas-section {
+    display: grid;
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 2px solid var(--viewer-panel-border);
+  }
+
+  .metadata__canvas-heading {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--viewer-accent-2, #2ac7ff);
+  }
+
+  .metadata__canvas-label {
+    font-weight: 500;
+    text-transform: none;
+    letter-spacing: normal;
+    color: var(--viewer-muted);
   }
 
   .metadata__provider-logo {

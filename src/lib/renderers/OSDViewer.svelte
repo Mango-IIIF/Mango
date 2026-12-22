@@ -15,6 +15,7 @@
   import type { ViewerConfig } from '../core/types/config';
   import { applyIIIFExactTileLevelWorkaround } from '../viewer/osd/iiifTileSourceWorkaround';
   import type { ActiveLayoutImage } from '../core/types/renderer';
+  import type { ViewingDirection } from '../viewer/iiif/behaviors';
 
   interface Props {
     tileSource?: TileSource | null;
@@ -25,6 +26,7 @@
     activeAnnotationId?: string | null;
     hoverAnnotationId?: string | null;
     layoutMode?: 'single' | 'two-page' | 'continuous';
+    viewingDirection?: ViewingDirection;
     activeLayoutImages?: ActiveLayoutImage[];
     osdConfig?: Record<string, unknown>;
     legacyOsdConfig?: ViewerConfig['osd'];
@@ -51,6 +53,7 @@
     activeAnnotationId = null,
     hoverAnnotationId = null,
     layoutMode = 'single',
+    viewingDirection = 'left-to-right',
     activeLayoutImages = [],
     osdConfig = {},
     legacyOsdConfig = undefined,
@@ -1013,34 +1016,74 @@
     const targets: TargetItem[] = [];
 
     if (activeLayoutImages && activeLayoutImages.length > 0) {
-      let currentY = 0;
-      for (const [imagePosition, img] of activeLayoutImages.entries()) {
-        let x = 0;
-        let y = 0;
-        let w = 1.0;
-        const h = img.height / img.width;
+      const GAP = 0.03;
+      const isHorizontal =
+        viewingDirection === 'left-to-right' || viewingDirection === 'right-to-left';
+      const isReversed =
+        viewingDirection === 'right-to-left' || viewingDirection === 'bottom-to-top';
 
-        if (layoutMode === 'two-page') {
-          if (imagePosition === 0) {
-            x = 0;
-            y = 0;
-            w = 1.0;
+      // Pre-compute aspect-ratio-preserving placements for every layout mode & viewingDirection
+      const placements: Array<{ x: number; y: number; w: number }> = [];
+
+      if (layoutMode === 'two-page') {
+        // Normalize paired pages to equal height so foldouts / flaps align proportionally (0035)
+        const baseAspect =
+          activeLayoutImages[0].height > 0
+            ? activeLayoutImages[0].width / activeLayoutImages[0].height
+            : 1;
+        const ordered = isReversed
+          ? [...activeLayoutImages].reverse()
+          : activeLayoutImages;
+
+        const orderedPlacements: Array<{ x: number; y: number; w: number }> = [];
+        let cursor = 0;
+        for (const img of ordered) {
+          const aspect = img.height > 0 ? img.width / img.height : 1;
+          if (isHorizontal) {
+            const width = baseAspect > 0 ? aspect / baseAspect : 1.0;
+            orderedPlacements.push({ x: cursor, y: 0, w: width });
+            cursor += width + GAP;
           } else {
-            x = 1.02;
-            y = 0;
-            w = 1.0;
+            const h = aspect > 0 ? 1 / aspect : 1;
+            orderedPlacements.push({ x: 0, y: cursor, w: 1.0 });
+            cursor += h + GAP;
           }
-        } else if (layoutMode === 'continuous') {
-          x = 0;
-          y = currentY;
-          w = 1.0;
-          currentY += h + 0.05;
-        } else {
-          // Single
-          x = 0;
-          y = 0;
-          w = 1.0;
         }
+        if (isReversed) orderedPlacements.reverse();
+        placements.push(...orderedPlacements);
+      } else if (layoutMode === 'continuous') {
+        const ordered = isReversed
+          ? [...activeLayoutImages].reverse()
+          : activeLayoutImages;
+        const baseAspect =
+          activeLayoutImages[0].height > 0
+            ? activeLayoutImages[0].width / activeLayoutImages[0].height
+            : 1;
+
+        const orderedPlacements: Array<{ x: number; y: number; w: number }> = [];
+        let cursor = 0;
+        for (const img of ordered) {
+          const aspect = img.height > 0 ? img.width / img.height : 1;
+          if (isHorizontal) {
+            const width = baseAspect > 0 ? aspect / baseAspect : 1.0;
+            orderedPlacements.push({ x: cursor, y: 0, w: width });
+            cursor += width + GAP;
+          } else {
+            const h = aspect > 0 ? 1 / aspect : 1;
+            orderedPlacements.push({ x: 0, y: cursor, w: 1.0 });
+            cursor += h + GAP;
+          }
+        }
+        if (isReversed) orderedPlacements.reverse();
+        placements.push(...orderedPlacements);
+      } else {
+        for (let i = 0; i < activeLayoutImages.length; i++) {
+          placements.push({ x: 0, y: 0, w: 1.0 });
+        }
+      }
+
+      for (const [imagePosition, img] of activeLayoutImages.entries()) {
+        const { x, y, w } = placements[imagePosition] ?? { x: 0, y: 0, w: 1.0 };
 
         // Add primary layer
         const primarySource = img.source.src.endsWith('info.json') ? img.source.src : { type: 'image', url: img.source.src };

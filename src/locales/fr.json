@@ -140,7 +140,8 @@
         "resourceTitle": "Titre",
         "homepage": "Page d'accueil",
         "seeAlso": "Voir aussi",
-        "rendering": "Autres formats"
+        "rendering": "Autres formats",
+        "currentPage": "Page actuelle"
       },
       "layers": {
         "label": "Panneau des calques",

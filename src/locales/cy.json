@@ -140,7 +140,8 @@
         "resourceTitle": "Teitl",
         "homepage": "Tudalen gartref",
         "seeAlso": "Gweler hefyd",
-        "rendering": "Fformatau eraill"
+        "rendering": "Fformatau eraill",
+        "currentPage": "Tudalen gyfredol"
       },
       "layers": {
         "label": "Panel haenau",

@@ -21,6 +21,7 @@
     StagePoint,
     StageSize,
   } from '../../core/types/renderer';
+  import type { ViewingDirection } from '../iiif/behaviors';
 
   type DockPanel =
     | 'thumbnails'
@@ -79,6 +80,7 @@
     onrendererready?: ((payload: { renderer: RendererExtension }) => void) | undefined;
     onstageresize?: ((payload: StageSize) => void) | undefined;
     layoutMode?: 'single' | 'two-page' | 'continuous';
+    viewingDirection?: ViewingDirection;
     activeLayoutImages?: ActiveLayoutImage[];
   }
 
@@ -128,6 +130,7 @@
     onrendererready = undefined,
     onstageresize = undefined,
     layoutMode = 'single',
+    viewingDirection = 'left-to-right',
     activeLayoutImages = [],
   }: Props = $props();
   void canZoom;
@@ -420,6 +423,7 @@
         {layers}
         {layerOpacities}
         {layoutMode}
+        {viewingDirection}
         {activeLayoutImages}
         onviewboxchange={handleRendererViewBoxChange}
         onzoomchange={handleRendererZoomChange}

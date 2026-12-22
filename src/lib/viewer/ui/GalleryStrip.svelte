@@ -2,6 +2,7 @@
   import { ArrowRight, ImageOff, LayoutGrid } from '@lucide/svelte';
   import { t } from '../../core/i18n';
   import type { CanvasSummary } from '../../core/state/manifests';
+  import type { ViewingDirection } from '../iiif/behaviors';
 
   /**
    * Page thumbnails: a strip under the stage toolbar, or a grid in a sidebar panel.
@@ -11,6 +12,7 @@
     canvasThumbnails?: Array<string | null>;
     selectedCanvasIndex?: number;
     layout?: 'strip' | 'grid';
+    viewingDirection?: ViewingDirection;
     oncanvasSelect?: (payload: { index: number }) => void;
     /** Opens every page in the stage's gallery view. */
     onviewall?: () => void;
@@ -21,6 +23,7 @@
     canvasThumbnails = [],
     selectedCanvasIndex = 0,
     layout = 'strip',
+    viewingDirection = 'left-to-right',
     oncanvasSelect = undefined,
     onviewall = undefined,
   }: Props = $props();
@@ -42,8 +45,11 @@
   });
 
   const onkeydown = (event: KeyboardEvent, index: number) => {
-    const forward = layout === 'grid' ? ['ArrowRight', 'ArrowDown'] : ['ArrowRight'];
-    const back = layout === 'grid' ? ['ArrowLeft', 'ArrowUp'] : ['ArrowLeft'];
+    const isRtl = viewingDirection === 'right-to-left';
+    const forwardKey = isRtl ? 'ArrowLeft' : 'ArrowRight';
+    const backKey = isRtl ? 'ArrowRight' : 'ArrowLeft';
+    const forward = layout === 'grid' ? [forwardKey, 'ArrowDown'] : [forwardKey];
+    const back = layout === 'grid' ? [backKey, 'ArrowUp'] : [backKey];
     const next = forward.includes(event.key) ? index + 1 : back.includes(event.key) ? index - 1 : -1;
     if (next < 0 || next >= canvases.length) return;
     event.preventDefault();
@@ -52,7 +58,12 @@
 </script>
 
 <div class="gallery-strip gallery-strip--{layout}">
-<nav class="gallery-strip__pages" bind:this={pages} aria-label={$t('viewer.gallery.label')}>
+<nav
+  class="gallery-strip__pages"
+  dir={viewingDirection === 'right-to-left' ? 'rtl' : undefined}
+  bind:this={pages}
+  aria-label={$t('viewer.gallery.label')}
+>
   {#each canvases as canvas (canvas.id)}
     <button
       type="button"

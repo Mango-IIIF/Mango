@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  resolveCanvasMetadata,
   resolveManifestAttribution,
   resolveManifestDescription,
   resolveManifestGeoLocation,
@@ -210,5 +211,114 @@ describe('manifest metadata language maps', () => {
         sequences: [{ startCanvas: 'https://example.org/v2/canvas/2' }],
       }),
     ).toEqual({ canvasId: 'https://example.org/v2/canvas/2' });
+  });
+
+  it('preserves multi-value language map arrays on metadata items (0118)', () => {
+    const manifest = {
+      metadata: [
+        {
+          label: { en: ['Creators'] },
+          value: {
+            en: ['Jane Doe', 'John Smith', 'Ada Lovelace'],
+          },
+        },
+      ],
+    };
+
+    const items = resolveMetadataItems(undefined, manifest, 'en');
+    expect(items).toEqual([
+      {
+        label: 'Creators',
+        value: 'Jane Doe John Smith Ada Lovelace',
+        values: ['Jane Doe', 'John Smith', 'Ada Lovelace'],
+      },
+    ]);
+  });
+
+  it('resolves canvas-level metadata, summary, rights, and links (0029)', () => {
+    const manifest = {
+      items: [
+        {
+          id: 'https://example.org/canvas/1',
+          type: 'Canvas',
+          label: { en: ['Folio 1r'], fr: ['Folio 1r'] },
+          summary: { en: ['Opening illuminated page'] },
+          rights: 'https://creativecommons.org/licenses/by/4.0/',
+          requiredStatement: {
+            label: { en: ['Credit'] },
+            value: { en: ['Special Collections'] },
+          },
+          metadata: [
+            {
+              label: { en: ['Inscriptions'] },
+              value: { en: ['Line 1', 'Line 2'] },
+            },
+          ],
+          homepage: [
+            {
+              id: 'https://example.org/canvas/1/page',
+              label: { en: ['Canvas record'] },
+            },
+          ],
+          rendering: [
+            {
+              id: 'https://example.org/canvas/1.txt',
+              label: { en: ['Plain text'] },
+              format: 'text/plain',
+            },
+          ],
+          seeAlso: [
+            {
+              id: 'https://example.org/canvas/1.xml',
+              label: { en: ['ALTO XML'] },
+              format: 'application/xml',
+            },
+          ],
+        },
+      ],
+    };
+
+    const canvasMeta = resolveCanvasMetadata(
+      manifest,
+      'https://example.org/canvas/1',
+      0,
+      'en',
+    );
+
+    expect(canvasMeta).toEqual({
+      label: 'Folio 1r',
+      summary: 'Opening illuminated page',
+      attribution: { label: 'Credit', value: 'Special Collections' },
+      licence: 'https://creativecommons.org/licenses/by/4.0/',
+      metadata: [
+        {
+          label: 'Inscriptions',
+          value: 'Line 1 Line 2',
+          values: ['Line 1', 'Line 2'],
+        },
+      ],
+      homepages: [
+        {
+          id: 'https://example.org/canvas/1/page',
+          label: 'Canvas record',
+        },
+      ],
+      renderings: [
+        {
+          id: 'https://example.org/canvas/1.txt',
+          label: 'Plain text',
+          format: 'text/plain',
+        },
+      ],
+      seeAlso: [
+        {
+          id: 'https://example.org/canvas/1.xml',
+          label: 'ALTO XML',
+          format: 'application/xml',
+        },
+      ],
+    });
+
+    expect(resolveCanvasMetadata({ items: [{ id: 'empty' }] }, 'empty', 0, 'en')).toBeNull();
   });
 });

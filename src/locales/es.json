@@ -140,7 +140,8 @@
         "resourceTitle": "Título",
         "homepage": "Página de inicio",
         "seeAlso": "Ver también",
-        "rendering": "Formatos alternativos"
+        "rendering": "Formatos alternativos",
+        "currentPage": "Página actual"
       },
       "layers": {
         "label": "Panel de capas",

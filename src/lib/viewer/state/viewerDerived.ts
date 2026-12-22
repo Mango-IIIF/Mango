@@ -23,6 +23,7 @@ import {
   resolveManifestLicence,
   resolveManifestTitle,
   resolveMetadataItems,
+  resolveCanvasMetadata,
   resolveManifestProviders,
   resolveManifestHomepages,
   resolveManifestSeeAlso,
@@ -30,10 +31,23 @@ import {
   resolveManifestGeoLocation,
   type ManifestAttribution,
   type ManifestMetadataItem,
+  type CanvasMetadataSummary,
   type ManifestProvider,
   type ManifestLinkResource,
   type ManifestGeoLocation,
 } from "../iiif/manifestMetadata";
+import {
+  resolveManifestStructures,
+  type StructureNode,
+} from "../iiif/structures";
+import {
+  computeTwoPageSpreads,
+  findSpreadForCanvas,
+  resolveCanvasBehaviors,
+  resolveManifestBehaviors,
+  resolveViewingDirection,
+  type ViewingDirection,
+} from "../iiif/behaviors";
 import {
   resolveCanvasThumbnail,
   resolveManifestThumbnail,
@@ -93,6 +107,11 @@ export type ViewerDerivedStores = {
   highlightIds: Readable<string[]>;
   avChaptersAvailable: Readable<boolean>;
   avTranscriptAvailable: Readable<boolean>;
+  bookChaptersAvailable: Readable<boolean>;
+  manifestStructures: Readable<StructureNode[]>;
+  viewingDirection: Readable<ViewingDirection>;
+  manifestBehaviors: Readable<string[]>;
+  twoPageSpreads: Readable<number[][]>;
   contentsAvailable: Readable<boolean>;
   contentsVisible: Readable<boolean>;
   searchAvailable: Readable<boolean>;
@@ -106,6 +125,7 @@ export type ViewerDerivedStores = {
   manifestAttribution: Readable<ManifestAttribution>;
   manifestLicence: Readable<string>;
   manifestMetadata: Readable<ManifestMetadataItem[]>;
+  canvasMetadata: Readable<CanvasMetadataSummary | null>;
   manifestProviders: Readable<ManifestProvider[]>;
   manifestHomepages: Readable<ManifestLinkResource[]>;
   manifestSeeAlso: Readable<ManifestLinkResource[]>;
@@ -300,9 +320,32 @@ export const createViewerDerived = (
     },
   );
 
+  const viewingDirection = derived(manifestEntry, (entry) =>
+    resolveViewingDirection(entry?.manifesto, entry?.json),
+  );
+
+  const manifestBehaviors = derived(manifestEntry, (entry) =>
+    resolveManifestBehaviors(entry?.manifesto, entry?.json),
+  );
+
+  const twoPageSpreads = derived(
+    [manifestEntry, canvases, manifestBehaviors],
+    ([entry, list, behaviors]) =>
+      computeTwoPageSpreads(list.length, behaviors, (idx) =>
+        resolveCanvasBehaviors(entry?.json, entry?.manifesto, list[idx]?.id, idx),
+      ),
+  );
+
   const activeLayoutImages = derived(
-    [manifestEntry, canvases, state.selectedCanvasIndex, state.layoutMode, metadataLocale],
-    ([entry, list, index, layoutMode, locale]) => {
+    [
+      manifestEntry,
+      canvases,
+      state.selectedCanvasIndex,
+      state.layoutMode,
+      metadataLocale,
+      twoPageSpreads,
+    ],
+    ([entry, list, index, layoutMode, locale, spreads]) => {
       if (!entry?.manifesto || list.length === 0) return [];
 
       const getCanvasImage = (canvasIndex: number) => {
@@ -321,19 +364,10 @@ export const createViewerDerived = (
       };
 
       if (layoutMode === "two-page") {
-        // Keep every selected canvas in a stable spread. Do not assume that
-        // canvas zero is a standalone cover: many manifests do not describe a
-        // cover at all, and that made Side by Side appear broken on first use.
-        const leftIndex = index % 2 === 0 ? index : index - 1;
-        const rightIndex = leftIndex + 1;
-
-        const leftImg = getCanvasImage(leftIndex);
-        const rightImg = getCanvasImage(rightIndex);
-
-        const result = [];
-        if (leftImg) result.push(leftImg);
-        if (rightImg) result.push(rightImg);
-        return result;
+        const spread = findSpreadForCanvas(spreads, index);
+        return spread
+          .map((canvasIdx) => getCanvasImage(canvasIdx))
+          .filter((img): img is NonNullable<typeof img> => img !== null);
       }
 
       if (layoutMode === "continuous") {
@@ -406,10 +440,22 @@ export const createViewerDerived = (
     },
   );
 
+  const manifestStructures = derived(
+    [manifestEntry, canvases, metadataLocale],
+    ([entry, list, locale]) =>
+      resolveManifestStructures(entry?.json, list, locale),
+  );
+
+  const bookChaptersAvailable = derived(
+    manifestStructures,
+    (nodes) => nodes.length > 0,
+  );
+
   const contentsAvailable = derived(
-    [avChaptersAvailable, avTranscriptAvailable, mediaType],
-    ([chapters, transcript, type]) =>
-      (type === "audio" || type === "video") && (chapters || transcript),
+    [avChaptersAvailable, avTranscriptAvailable, bookChaptersAvailable, mediaType],
+    ([chapters, transcript, bookChapters, type]) =>
+      ((type === "audio" || type === "video") && (chapters || transcript)) ||
+      (type !== "audio" && type !== "video" && bookChapters),
   );
 
   const contentsVisible = derived(
@@ -578,6 +624,12 @@ export const createViewerDerived = (
       resolveMetadataItems(entry?.manifesto, entry?.json, locale),
   );
 
+  const canvasMetadata = derived(
+    [manifestEntry, canvases, state.selectedCanvasIndex, metadataLocale],
+    ([entry, list, index, locale]) =>
+      resolveCanvasMetadata(entry?.json, list[index]?.id, index, locale),
+  );
+
   const manifestProviders = derived(
     [manifestEntry, metadataLocale],
     ([entry, locale]) => {
@@ -637,6 +689,11 @@ export const createViewerDerived = (
     highlightIds,
     avChaptersAvailable,
     avTranscriptAvailable,
+    bookChaptersAvailable,
+    manifestStructures,
+    viewingDirection,
+    manifestBehaviors,
+    twoPageSpreads,
     contentsAvailable,
     contentsVisible,
     searchAvailable,
@@ -650,6 +707,7 @@ export const createViewerDerived = (
     manifestAttribution,
     manifestLicence,
     manifestMetadata,
+    canvasMetadata,
     manifestProviders,
     manifestHomepages,
     manifestSeeAlso,

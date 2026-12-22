@@ -8,6 +8,7 @@
   import type { ViewerConfig } from '../../core/types/config';
   import type { ActiveLayoutImage, RendererComponent, RendererInstance } from '../../core/types/renderer';
   import type { ModelViewChange } from '../../core/types/events';
+  import type { ViewingDirection } from '../iiif/behaviors';
 
   interface Props {
     rendererComponent?: RendererComponent | null;
@@ -33,6 +34,7 @@
     layers?: MediaSource[];
     layerOpacities?: Record<string, number>;
     layoutMode?: 'single' | 'two-page' | 'continuous';
+    viewingDirection?: ViewingDirection;
     activeLayoutImages?: ActiveLayoutImage[];
     rendererInstance?: RendererInstance | null;
   }
@@ -59,6 +61,7 @@
     layers = [],
     layerOpacities = {},
     layoutMode = 'single',
+    viewingDirection = 'left-to-right',
     activeLayoutImages = [],
     rendererInstance = $bindable(null),
   }: Props = $props();
@@ -131,6 +134,7 @@
     {layers}
     {layerOpacities}
     {layoutMode}
+    {viewingDirection}
     {activeLayoutImages}
     osdConfig={viewerConfig.osdConfig}
     legacyOsdConfig={viewerConfig.osd}

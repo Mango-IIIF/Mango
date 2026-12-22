@@ -24,6 +24,10 @@ import { setLocale } from "../../core/i18n";
 import { createAnnotationInteractionHandlers } from "../annotations/interactions";
 import { createExternalAnnotationEffects } from "../annotations/externalAnnotations";
 import { resolveManifestStart } from "../iiif/manifestMetadata";
+import {
+  resolveDefaultLayoutMode,
+  resolveManifestBehaviors,
+} from "../iiif/behaviors";
 import type { ViewerDerivedStores } from "./viewerDerived";
 import type { ViewerStateStores } from "./viewerState";
 
@@ -394,21 +398,8 @@ export const createViewerController = ({
         const isFirstLoadedManifest = !appliedInitialManifest;
         appliedInitialManifest = true;
         loadedManifestId = entry.id;
-        const viewingHint = entry.manifesto.getViewingHint?.()?.toString();
-        const behaviors = entry.manifesto.getProperty?.("behavior");
-        const behaviorList = Array.isArray(behaviors)
-          ? behaviors
-          : [behaviors].filter(Boolean);
-
-        let defaultLayout: "single" | "two-page" | "continuous" = "single";
-        if (viewingHint === "paged" || behaviorList.includes("paged")) {
-          defaultLayout = "two-page";
-        } else if (
-          viewingHint === "continuous" ||
-          behaviorList.includes("continuous")
-        ) {
-          defaultLayout = "continuous";
-        }
+        const behaviorList = resolveManifestBehaviors(entry.manifesto, entry.json);
+        const defaultLayout = resolveDefaultLayoutMode(behaviorList);
         if (!get(state.config)?.initialLayoutMode) {
           state.layoutMode.set(defaultLayout);
         }

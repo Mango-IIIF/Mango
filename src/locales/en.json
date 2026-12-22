@@ -140,7 +140,8 @@
         "resourceTitle": "Title",
         "homepage": "Homepage",
         "seeAlso": "See also",
-        "rendering": "Alternative formats"
+        "rendering": "Alternative formats",
+        "currentPage": "Current page"
       },
       "layers": {
         "label": "Layers panel",
