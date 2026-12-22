@@ -37,6 +37,7 @@
     rendererComponent?: RendererComponent | null;
     avController?: AVPlayerController;
     mediaSource?: MediaSource | null;
+    placeholderImageUrl?: string | null;
     annotations?: ResolvedAnnotation[];
     highlightIds?: string[];
     activeAnnotationId?: string | null;
@@ -88,6 +89,7 @@
     rendererComponent = null,
     avController = undefined,
     mediaSource = null,
+    placeholderImageUrl = null,
     annotations = [],
     highlightIds = [],
     activeAnnotationId = null,
@@ -410,6 +412,7 @@
         {rendererComponent}
         {avController}
         source={mediaSource}
+        {placeholderImageUrl}
         {annotations}
         {highlightIds}
         {activeAnnotationId}

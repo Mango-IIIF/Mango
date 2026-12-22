@@ -455,6 +455,11 @@
     line-height: 1.4;
   }
 
+  .annotation-body[style] {
+    padding: 6px 8px;
+    border-radius: 6px;
+  }
+
   .annotation-body--image {
     margin: 0;
   }

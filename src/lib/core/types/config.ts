@@ -88,6 +88,14 @@ export type ViewerConfig = {
   showMetadata?: boolean;
   showSearch?: boolean;
   showAnnotations?: boolean;
+  annotations?: {
+    /**
+     * Opt-in fetching of external annotation CSS stylesheets referenced via `stylesheet`
+     * (e.g. Cookbook 0045). Fetched CSS is always parsed through Mango's allowlisted
+     * parser and never injected as a DOM `<link>` or `<style>`. Defaults to `false`.
+     */
+    loadExternalStylesheets?: boolean;
+  };
   showTools?: boolean;
   showLayers?: boolean;
   showSettings?: boolean;

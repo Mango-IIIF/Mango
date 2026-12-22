@@ -32,6 +32,7 @@
 
   interface Props {
     source?: MediaSource | null;
+    placeholderImageUrl?: string | null;
     layers?: MediaSource[];
     layerOpacities?: Record<string, number>;
     annotations?: ResolvedAnnotation[];
@@ -57,6 +58,7 @@
 
   let {
     source = null,
+    placeholderImageUrl = null,
     layers = [],
     layerOpacities = {},
     annotations = [],
@@ -138,6 +140,7 @@
   <OSDViewer
     bind:this={osd}
     {tileSource}
+    {placeholderImageUrl}
     {layers}
     {layerOpacities}
     {annotations}

@@ -20,6 +20,7 @@ const GENERAL_VIEWER_KEYS = {
   showMetadata: true,
   showSearch: true,
   showAnnotations: true,
+  annotations: true,
   showTools: true,
   showLayers: true,
   showSettings: true,

@@ -12,9 +12,14 @@
     attachCompactChaptersStyles,
     attachCompactTranscriptStyles,
   } from '../av/chaptersStyles';
-  import type { StructureNode } from '../iiif/structures';
+  import type {
+    StructureNode,
+    ThumbnailNavItem,
+    ThumbnailNavRange,
+  } from '../iiif/structures';
   import PanelCloseButton from './PanelCloseButton.svelte';
   import StructureTree from './StructureTree.svelte';
+  import ThumbnailNav from './ThumbnailNav.svelte';
 
   interface Props {
     redesigned?: boolean;
@@ -41,7 +46,11 @@
   } = viewer.derived;
   const manifestStructures = viewer.derived.manifestStructures ?? readable<StructureNode[]>([]);
   const bookChaptersAvailable = viewer.derived.bookChaptersAvailable ?? readable(false);
+  const thumbnailNavRange =
+    viewer.derived.thumbnailNavRange ?? readable<ThumbnailNavRange | null>(null);
+  const thumbnailNavAvailable = viewer.derived.thumbnailNavAvailable ?? readable(false);
   const { selectedCanvasIndex } = viewer.state;
+  const mediaTime = viewer.state.mediaTime ?? readable(0);
   const avController = viewer.derived.av.controller;
 
   let activeTab = $state<'toc' | 'transcript'>('toc');
@@ -49,7 +58,11 @@
   let transcriptElement: MangoAVTranscriptElement | null = $state(null);
 
   let isAV = $derived($mediaType === 'audio' || $mediaType === 'video');
-  let hasToc = $derived(isAV ? $avChaptersAvailable : $bookChaptersAvailable);
+  let hasToc = $derived(
+    isAV
+      ? $avChaptersAvailable || $thumbnailNavAvailable
+      : $bookChaptersAvailable || $thumbnailNavAvailable,
+  );
   let hasTranscript = $derived(isAV && $avTranscriptAvailable);
 
   $effect(() => {
@@ -92,6 +105,22 @@
       });
     } else {
       viewer.controller.setCanvasByIndex(node.canvasIndex);
+    }
+  };
+
+  const handleThumbnailNavSelect = (item: ThumbnailNavItem) => {
+    if (item.canvasIndex !== $selectedCanvasIndex) {
+      if (oncanvasSelect) {
+        oncanvasSelect({
+          index: item.canvasIndex,
+          ...(item.xywh ? { xywh: item.xywh } : {}),
+        });
+      } else {
+        viewer.controller.setCanvasByIndex(item.canvasIndex);
+      }
+    }
+    if (isAV && item.time) {
+      avController.seekTo(item.time.start);
     }
   };
 </script>
@@ -146,17 +175,41 @@
       {#if !hasToc}
         <div class="panel__empty">{$t('viewer.panels.contents.emptyToc')}</div>
       {:else if isAV}
-        <mango-av-chapters bind:this={chaptersElement}>
-          <span slot="heading" hidden></span>
-        </mango-av-chapters>
-      {:else}
-        <nav class="contents-toc" aria-label={$t('viewer.panels.contents.tocLabel')}>
-          <StructureTree
-            nodes={$manifestStructures}
+        {#if $thumbnailNavAvailable && $thumbnailNavRange}
+          <ThumbnailNav
+            items={$thumbnailNavRange.items}
+            label={$thumbnailNavRange.label}
+            layout="grid"
             selectedCanvasIndex={$selectedCanvasIndex}
-            onselect={handleStructureSelect}
+            mediaTime={$mediaTime}
+            isAV={true}
+            onselect={handleThumbnailNavSelect}
           />
-        </nav>
+        {/if}
+        {#if $avChaptersAvailable}
+          <mango-av-chapters bind:this={chaptersElement}>
+            <span slot="heading" hidden></span>
+          </mango-av-chapters>
+        {/if}
+      {:else}
+        {#if $thumbnailNavAvailable && $thumbnailNavRange}
+          <ThumbnailNav
+            items={$thumbnailNavRange.items}
+            label={$thumbnailNavRange.label}
+            layout="grid"
+            selectedCanvasIndex={$selectedCanvasIndex}
+            onselect={handleThumbnailNavSelect}
+          />
+        {/if}
+        {#if $bookChaptersAvailable}
+          <nav class="contents-toc" aria-label={$t('viewer.panels.contents.tocLabel')}>
+            <StructureTree
+              nodes={$manifestStructures}
+              selectedCanvasIndex={$selectedCanvasIndex}
+              onselect={handleStructureSelect}
+            />
+          </nav>
+        {/if}
       {/if}
     {:else}
       {#if !hasTranscript}

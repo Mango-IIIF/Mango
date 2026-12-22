@@ -9,6 +9,7 @@ import {
 import { get, writable, type Readable } from 'svelte/store';
 import type { ViewerConfig } from '../../core/types/config';
 import type { MediaSource } from '../../iiif/mediaResolver';
+import { resolvePlaceholderCanvasImage } from '../iiif/thumbnails';
 import type { ViewerStateStores } from '../state/viewerState';
 
 export type ViewerAV = {
@@ -213,6 +214,14 @@ export const createViewerAV = (state: ViewerStateStores): ViewerAV => {
     try {
       const manifest = await controller.load(input);
       includeRenderingTranscripts(manifest);
+      if (input && typeof input === 'object') {
+        manifest.canvases.forEach((canvas, idx) => {
+          if (!canvas.poster) {
+            const placeholder = resolvePlaceholderCanvasImage(input, canvas.id, idx);
+            if (placeholder) canvas.poster = placeholder;
+          }
+        });
+      }
       if (destroyed || token !== loadToken) return undefined;
       manifestStore.set(manifest);
 

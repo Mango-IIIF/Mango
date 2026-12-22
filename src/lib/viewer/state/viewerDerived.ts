@@ -38,7 +38,9 @@ import {
 } from "../iiif/manifestMetadata";
 import {
   resolveManifestStructures,
+  resolveThumbnailNavRanges,
   type StructureNode,
+  type ThumbnailNavRange,
 } from "../iiif/structures";
 import {
   computeTwoPageSpreads,
@@ -51,6 +53,7 @@ import {
 import {
   resolveCanvasThumbnail,
   resolveManifestThumbnail,
+  resolvePlaceholderCanvasImage,
 } from "../iiif/thumbnails";
 import type { ViewerStateStores } from "./viewerState";
 import {
@@ -108,6 +111,9 @@ export type ViewerDerivedStores = {
   avChaptersAvailable: Readable<boolean>;
   avTranscriptAvailable: Readable<boolean>;
   bookChaptersAvailable: Readable<boolean>;
+  thumbnailNavAvailable: Readable<boolean>;
+  thumbnailNavRange: Readable<ThumbnailNavRange | null>;
+  placeholderImageUrl: Readable<string | null>;
   manifestStructures: Readable<StructureNode[]>;
   viewingDirection: Readable<ViewingDirection>;
   manifestBehaviors: Readable<string[]>;
@@ -297,8 +303,16 @@ export const createViewerDerived = (
     ([entry, list]) => {
       if (!entry?.manifesto || list.length === 0) return [];
       return list.map((canvas) =>
-        resolveCanvasThumbnail(entry.manifesto, canvas.id, canvas.index),
+        resolveCanvasThumbnail(entry.manifesto, canvas.id, canvas.index, entry.json),
       );
+    },
+  );
+
+  const placeholderImageUrl = derived(
+    [manifestEntry, canvases, state.selectedCanvasIndex],
+    ([entry, list, index]) => {
+      const canvas = list[index];
+      return resolvePlaceholderCanvasImage(entry?.json, canvas?.id, index);
     },
   );
 
@@ -451,11 +465,28 @@ export const createViewerDerived = (
     (nodes) => nodes.length > 0,
   );
 
+  const thumbnailNavRange = derived(
+    [manifestEntry, canvases, metadataLocale],
+    ([entry, list, locale]) =>
+      resolveThumbnailNavRanges(entry?.json, list, locale),
+  );
+
+  const thumbnailNavAvailable = derived(
+    thumbnailNavRange,
+    (range) => Boolean(range && range.items.length > 0),
+  );
+
   const contentsAvailable = derived(
-    [avChaptersAvailable, avTranscriptAvailable, bookChaptersAvailable, mediaType],
-    ([chapters, transcript, bookChapters, type]) =>
-      ((type === "audio" || type === "video") && (chapters || transcript)) ||
-      (type !== "audio" && type !== "video" && bookChapters),
+    [
+      avChaptersAvailable,
+      avTranscriptAvailable,
+      bookChaptersAvailable,
+      thumbnailNavAvailable,
+      mediaType,
+    ],
+    ([chapters, transcript, bookChapters, thumbNav, type]) =>
+      ((type === "audio" || type === "video") && (chapters || transcript || thumbNav)) ||
+      (type !== "audio" && type !== "video" && (bookChapters || thumbNav)),
   );
 
   const contentsVisible = derived(
@@ -690,6 +721,9 @@ export const createViewerDerived = (
     avChaptersAvailable,
     avTranscriptAvailable,
     bookChaptersAvailable,
+    thumbnailNavAvailable,
+    thumbnailNavRange,
+    placeholderImageUrl,
     manifestStructures,
     viewingDirection,
     manifestBehaviors,

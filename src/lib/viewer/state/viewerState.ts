@@ -38,6 +38,8 @@ export type ViewerStateStores = {
   mediaDuration: ReturnType<typeof writable<number | undefined>>;
   userAnnotations: ReturnType<typeof writable<Record<string, ResolvedAnnotation[]>>>;
   externalAnnotations: ReturnType<typeof writable<Record<string, ResolvedAnnotation[]>>>;
+  /** Fetched CSS text for external annotation stylesheets (when opted in via config), keyed by URL. */
+  annotationStylesheets: ReturnType<typeof writable<Record<string, string>>>;
   /**
    * Ids of annotations the user has deleted, keyed by canvas. Manifest and
    * external annotations are re-derived from the fetched IIIF, so dropping one
@@ -95,6 +97,7 @@ export const createViewerState = (
     mediaDuration: writable(undefined),
     userAnnotations: writable({}),
     externalAnnotations: writable({}),
+    annotationStylesheets: writable({}),
     removedAnnotationIds: writable({}),
     iiifSearchResults: writable([]),
   };

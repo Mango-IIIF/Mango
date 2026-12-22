@@ -27,9 +27,11 @@
     attachCompactTranscriptStyles,
   } from '../av/chaptersStyles';
   import { getViewerContext } from '../context';
+  import type { ThumbnailNavItem, ThumbnailNavRange } from '../iiif/structures';
   import AnnotationsPanel from './AnnotationsPanel.svelte';
   import CollectionPanel from './CollectionPanel.svelte';
   import SearchPanel from './SearchPanel.svelte';
+  import ThumbnailNav from './ThumbnailNav.svelte';
 
   type AVPanelId =
     | 'transcript'
@@ -65,6 +67,7 @@
 
   const viewer = getViewerContext();
   const { config, manifestId, selectedCanvasIndex } = viewer.state;
+  const mediaTime = viewer.state.mediaTime ?? readable(0);
   const {
     av,
     canvases,
@@ -87,6 +90,9 @@
   const manifestHomepages = viewer.derived.manifestHomepages ?? readable([]);
   const manifestSeeAlso = viewer.derived.manifestSeeAlso ?? readable([]);
   const manifestRenderings = viewer.derived.manifestRenderings ?? readable([]);
+  const thumbnailNavRange =
+    viewer.derived.thumbnailNavRange ?? readable<ThumbnailNavRange | null>(null);
+  const thumbnailNavAvailable = viewer.derived.thumbnailNavAvailable ?? readable(false);
   const panelAnnotations = viewer.derived.displayAnnotations ?? overlayAnnotations;
   const avController = av.controller;
 
@@ -142,7 +148,7 @@
     if ($avTranscriptAvailable && panelOverrides?.transcript !== false) {
       result.push('transcript');
     }
-    if ($avChaptersAvailable && panelOverrides?.chapters !== false) {
+    if (($avChaptersAvailable || $thumbnailNavAvailable) && panelOverrides?.chapters !== false) {
       result.push('chapters');
     }
     if (
@@ -301,6 +307,15 @@
     if (index < 0 || index >= $canvases.length) return;
     oncanvasSelect?.({ index });
   };
+
+  const handleThumbnailNavSelect = (item: ThumbnailNavItem) => {
+    if (item.canvasIndex !== $selectedCanvasIndex) {
+      selectCanvas(item.canvasIndex);
+    }
+    if (item.time) {
+      avController.seekTo(item.time.start);
+    }
+  };
 </script>
 
 <div
@@ -337,6 +352,17 @@
     <div class="av-workspace__player">
       {@render stage?.()}
     </div>
+    {#if $thumbnailNavAvailable && $thumbnailNavRange}
+      <ThumbnailNav
+        items={$thumbnailNavRange.items}
+        label={$thumbnailNavRange.label}
+        layout="strip"
+        selectedCanvasIndex={$selectedCanvasIndex}
+        mediaTime={$mediaTime}
+        isAV={true}
+        onselect={handleThumbnailNavSelect}
+      />
+    {/if}
     {#if $canvases.length > 1}
       <nav class="av-workspace__canvases" aria-label={$t('viewer.stage.nav.label')}>
         <button
@@ -469,9 +495,22 @@
               <span slot="heading" hidden></span>
             </mango-av-transcript>
           {:else if activeTab === 'chapters'}
-            <mango-av-chapters bind:this={chaptersElement}>
-              <span slot="heading" hidden></span>
-            </mango-av-chapters>
+            {#if $thumbnailNavAvailable && $thumbnailNavRange}
+              <ThumbnailNav
+                items={$thumbnailNavRange.items}
+                label={$thumbnailNavRange.label}
+                layout="grid"
+                selectedCanvasIndex={$selectedCanvasIndex}
+                mediaTime={$mediaTime}
+                isAV={true}
+                onselect={handleThumbnailNavSelect}
+              />
+            {/if}
+            {#if $avChaptersAvailable}
+              <mango-av-chapters bind:this={chaptersElement}>
+                <span slot="heading" hidden></span>
+              </mango-av-chapters>
+            {/if}
           {:else if activeTab === 'annotations'}
             <AnnotationsPanel redesigned embedded />
           {:else if activeTab === 'search'}
@@ -555,7 +594,8 @@
     position: relative;
     grid-area: stage;
     display: grid;
-    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr);
+    grid-auto-rows: auto;
     min-width: 0;
     min-height: 0;
     overflow: hidden;

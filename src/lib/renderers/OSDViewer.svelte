@@ -19,6 +19,7 @@
 
   interface Props {
     tileSource?: TileSource | null;
+    placeholderImageUrl?: string | null;
     layers?: MediaSource[];
     layerOpacities?: Record<string, number>;
     annotations?: ResolvedAnnotation[];
@@ -46,6 +47,7 @@
 
   let {
     tileSource = null,
+    placeholderImageUrl = null,
     layers = [],
     layerOpacities = {},
     annotations = [],
@@ -1408,6 +1410,15 @@
   onkeydown={handleClearKeydown}
 >
   <div class="osd__viewport" bind:this={container}></div>
+  {#if placeholderImageUrl && layoutMode === 'single'}
+    <img
+      class="osd__placeholder"
+      class:osd__placeholder--hidden={baseImageLoaded}
+      src={placeholderImageUrl}
+      alt=""
+      aria-hidden="true"
+    />
+  {/if}
   <div
     class="osd__overlays"
     bind:clientWidth={overlayWidth}
@@ -1467,6 +1478,28 @@
 
   .osd__viewport {
     touch-action: none;
+  }
+
+  .osd__placeholder {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+    opacity: 1;
+    transition: opacity 280ms ease;
+    z-index: 1;
+  }
+
+  .osd__placeholder--hidden {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .osd__placeholder {
+      transition: none;
+    }
   }
 
   .osd__overlays {

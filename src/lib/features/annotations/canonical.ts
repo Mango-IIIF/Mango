@@ -60,7 +60,12 @@ import {
   MANGO_NOTE_KEY,
   mintDraftId,
 } from './profile';
-import { hintsForStyleClass, hintsFromInlineStyle, type PresentationHints } from './style';
+import {
+  bodyStyleForStyleClass,
+  hintsForStyleClass,
+  hintsFromInlineStyle,
+  type PresentationHints,
+} from './style';
 import { toPresentation3 } from './interop';
 
 export type ProjectionPolicy = {
@@ -289,24 +294,55 @@ const bodyFromProjection = (
   body: AnnotationProjection['bodies'][number],
   resource: CanonicalResource | undefined,
   preferredLanguages: readonly string[],
+  annotation: CanonicalAnnotation,
   choiceGroup?: string,
+  externalStylesheets?: Record<string, string>,
 ): AnnotationBody => {
+  const embeddedTextSource =
+    resource?.kind === 'SpecificResource' &&
+    resource.source?.kind === 'TextualBody' &&
+    typeof resource.source.value === 'string' &&
+    resource.source.value.trim().length > 0
+      ? resource.source
+      : undefined;
+
   const isImage =
-    Boolean(resource?.type.includes('Image')) || Boolean(body.format?.startsWith('image/'));
-  const href = linkFor(body, resource);
+    Boolean(resource?.type.includes('Image')) ||
+    Boolean(resource?.source?.type.includes('Image')) ||
+    Boolean(body.format?.startsWith('image/'));
+  const resolvedFormat = body.format ?? embeddedTextSource?.format;
+  const isHtml =
+    body.isHtml ||
+    Boolean(resolvedFormat?.toLowerCase().includes('html'));
+  const resolvedValue = embeddedTextSource?.value ?? body.text;
+  const resolvedLanguage = body.language ?? embeddedTextSource?.language?.[0];
+  const href = embeddedTextSource ? undefined : linkFor(body, resource);
   const localizedLabel = labelFor(resource, preferredLanguages);
+  const styleClass = resource?.styleClass ?? resource?.source?.styleClass;
+  const style = bodyStyleForStyleClass(annotation, styleClass, externalStylesheets);
+
   return {
     path: body.path,
-    type: isImage ? 'image' : body.isHtml ? 'html' : body.isExternal ? 'unknown' : 'text',
-    ...(isImage ? { src: body.id } : { value: body.text }),
+    type: isImage
+      ? 'image'
+      : isHtml
+        ? 'html'
+        : embeddedTextSource
+          ? 'text'
+          : body.isExternal
+            ? 'unknown'
+            : 'text',
+    ...(isImage ? { src: body.id ?? resource?.source?.id } : { value: resolvedValue }),
     ...(localizedLabel ? { label: localizedLabel.value } : {}),
     ...(localizedLabel?.language ? { labelLanguage: localizedLabel.language } : {}),
     ...(!isImage && href ? { href } : {}),
     ...(choiceGroup ? { choiceGroup } : {}),
-    format: body.format,
-    language: body.language,
-    textDirection: body.textDirection,
-    purpose: body.purposes[0],
+    ...(styleClass ? { styleClass } : {}),
+    ...(style ? { style } : {}),
+    format: resolvedFormat,
+    language: resolvedLanguage,
+    textDirection: body.textDirection ?? embeddedTextSource?.textDirection,
+    purpose: body.purposes[0] ?? resource?.purpose[0] ?? embeddedTextSource?.purpose[0],
   };
 };
 
@@ -445,6 +481,7 @@ export const projectToResolved = (
     provenance?: AnnotationProvenance;
     canvasId?: string;
     policy?: ProjectionPolicy;
+    externalStylesheets?: Record<string, string>;
   } = {},
 ): ResolvedAnnotation | null => {
   const preferredLanguages = expandPreferredLanguages(options.policy?.preferredLanguages);
@@ -476,7 +513,7 @@ export const projectToResolved = (
   if (geometry.polygon && svg) geometry.polygon = { ...geometry.polygon, svg };
 
   const styleClass = target.styleClass;
-  const style = hintsForStyleClass(annotation, styleClass);
+  const style = hintsForStyleClass(annotation, styleClass, options.externalStylesheets);
   const inlineStyle =
     typeof annotation.targets[0]?.extensions?.style === 'string'
       ? (annotation.targets[0].extensions.style as string)
@@ -497,7 +534,9 @@ export const projectToResolved = (
       body,
       resources.get(body.path),
       preferredLanguages,
+      annotation,
       choiceGroupByPath.get(body.path),
+      options.externalStylesheets,
     ),
   );
 
@@ -557,6 +596,17 @@ export const projectToResolved = (
   } else if (projection.text) {
     text = projection.text;
     textLanguage = pickBestLanguageItem(matchingTextBodies, preferredLanguages)?.language;
+  } else {
+    const firstTextualBody = projectedBodies.find(
+      (body) => (body.type === 'html' || body.type === 'text') && Boolean(body.value?.trim()),
+    );
+    if (firstTextualBody?.value) {
+      text =
+        firstTextualBody.type === 'html'
+          ? htmlToText(firstTextualBody.value)
+          : firstTextualBody.value.trim();
+      textLanguage = firstTextualBody.language;
+    }
   }
 
   return {

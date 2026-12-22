@@ -157,7 +157,7 @@
       "url": "https://iiif.io/api/cookbook/recipe/0045-css/",
       "manifest": "https://iiif.io/api/cookbook/recipe/0045-css/manifest.json",
       "support": "Partial",
-      "notes": "CSS rules and classes can be applied to HTML annotations, but the Cookbook's external stylesheet cannot currently be loaded through Mango's fetch-based path because it does not provide a CORS header."
+      "notes": "SpecificResource HTML bodies and safe allowlisted CSS rules (color, background-color, border-color, stroke, fill, typography) work for inline CssStylesheet annotations and opt-in CORS-enabled external stylesheets (config.annotations.loadExternalStylesheets), but iiif.io serves this recipe's external style.css without a CORS header so browsers block safe fetch-based loading."
     },
     {
       "categoryIds": [
@@ -275,9 +275,9 @@
       "name": "Load a Preview Image Before the Main Content (placeholderCanvas)",
       "url": "https://iiif.io/api/cookbook/recipe/0013-placeholderCanvas/",
       "manifest": "https://iiif.io/api/cookbook/recipe/0013-placeholderCanvas/manifest.json",
-      "support": "Partial",
+      "support": "Yes",
       "github": "https://github.com/Mango-IIIF/Mango/issues/19",
-      "notes": "Parses placeholderCanvas and displays it during loading, but does not implement advanced multi-stage loading or crossfades."
+      "notes": "Fully supported. Resolves canvas- and manifest-level placeholderCanvas images as AV posters, thumbnail fallbacks, and smooth crossfading OpenSeadragon previews."
     },
     {
       "categoryIds": [
@@ -513,8 +513,8 @@
       "name": "Adding Thumbnail Navigation and no-nav to a Video Resource",
       "url": "https://iiif.io/api/cookbook/recipe/0229-behavior-ranges/",
       "manifest": "https://iiif.io/api/cookbook/recipe/0229-behavior-ranges/manifest.json",
-      "support": "Partial",
-      "notes": "The no-nav behavior is honored, but Mango does not yet provide the visual thumbnail navigation interface required for thumbnail-nav Ranges."
+      "support": "Yes",
+      "notes": "Fully supported. Filters no-nav Ranges and renders thumbnail-nav Ranges as an interactive visual thumbnail strip and chapter grid with live playback sync."
     },
     {
       "categoryIds": [

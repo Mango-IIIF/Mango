@@ -11,6 +11,22 @@ export type StructureNode = {
   children: StructureNode[];
 };
 
+export type ThumbnailNavItem = {
+  id: string;
+  label: string;
+  thumbnailUrl: string;
+  canvasId: string;
+  canvasIndex: number;
+  time?: { start: number; end?: number };
+  xywh?: { x: number; y: number; w: number; h: number };
+};
+
+export type ThumbnailNavRange = {
+  id: string;
+  label: string;
+  items: ThumbnailNavItem[];
+};
+
 const asRecord = (value: unknown): Record<string, unknown> | null =>
   typeof value === "object" && value !== null
     ? (value as Record<string, unknown>)
@@ -96,9 +112,59 @@ const parseXYWH = (
   return undefined;
 };
 
+const parseTimeFragment = (
+  fragment: string,
+): { start: number; end?: number } | undefined => {
+  const match = fragment.match(
+    /(?:^|[#&])t=(?:npt:)?(\d+(?:\.\d+)?)(?:,(\d+(?:\.\d+)?))?/i,
+  );
+  if (!match) return undefined;
+  const start = Number(match[1]);
+  const end = match[2] !== undefined ? Number(match[2]) : undefined;
+  if (!Number.isFinite(start) || start < 0) return undefined;
+  if (end !== undefined && (!Number.isFinite(end) || end < start)) {
+    return { start };
+  }
+  return end !== undefined ? { start, end } : { start };
+};
+
+const extractThumbnailUrl = (value: unknown): string | null => {
+  if (!value) return null;
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (!trimmed) return null;
+    return trimmed.endsWith("info.json")
+      ? trimmed.replace(/info\.json$/, "full/320,/0/default.jpg")
+      : trimmed;
+  }
+  if (Array.isArray(value)) {
+    for (const entry of value) {
+      const resolved = extractThumbnailUrl(entry);
+      if (resolved) return resolved;
+    }
+    return null;
+  }
+  const rec = asRecord(value);
+  if (!rec) return null;
+  const id = readId(rec);
+  if (id) {
+    return id.endsWith("info.json")
+      ? id.replace(/info\.json$/, "full/320,/0/default.jpg")
+      : id;
+  }
+  for (const service of asArray(rec.service)) {
+    const serviceId = readId(service);
+    if (serviceId) {
+      return `${serviceId.replace(/\/$/, "")}/full/320,/0/default.jpg`;
+    }
+  }
+  return null;
+};
+
 type CanvasTarget = {
   canvasId: string;
   canvasIndex: number;
+  time?: { start: number; end?: number };
   xywh?: { x: number; y: number; w: number; h: number };
 };
 
@@ -108,6 +174,7 @@ const resolveCanvasTarget = (
 ): CanvasTarget | null => {
   let rawRef = "";
   let xywh: { x: number; y: number; w: number; h: number } | undefined;
+  let time: { start: number; end?: number } | undefined;
 
   if (typeof entry === "string") {
     rawRef = entry.trim();
@@ -119,9 +186,14 @@ const resolveCanvasTarget = (
       rawRef = readId(rec.source);
       for (const selector of asArray(rec.selector)) {
         const sRec = asRecord(selector);
+        const sType = String(sRec?.type ?? "").toLowerCase();
+        if (sType === "pointselector" && typeof sRec?.t === "number" && Number.isFinite(sRec.t)) {
+          time ??= { start: sRec.t };
+        }
         const sVal = sRec?.value;
         if (typeof sVal === "string") {
           xywh ??= parseXYWH(`#${sVal.replace(/^#/, "")}`);
+          time ??= parseTimeFragment(`#${sVal.replace(/^#/, "")}`);
         }
       }
     } else if (type === "canvas" || type === "sc:canvas" || !type) {
@@ -139,11 +211,13 @@ const resolveCanvasTarget = (
 
   if (fragment) {
     xywh ??= parseXYWH(`#${fragment}`);
+    time ??= parseTimeFragment(`#${fragment}`);
   }
 
   return {
     canvasId: bareId,
     canvasIndex,
+    ...(time ? { time } : {}),
     ...(xywh ? { xywh } : {}),
   };
 };
@@ -204,7 +278,11 @@ export const resolveManifestStructures = (
     if (!rec) return null;
 
     const behaviors = readBehaviors(rec);
-    if (behaviors.includes("no-nav") || behaviors.includes("sequence")) {
+    if (
+      behaviors.includes("no-nav") ||
+      behaviors.includes("sequence") ||
+      behaviors.includes("thumbnail-nav")
+    ) {
       return null;
     }
 
@@ -311,4 +389,102 @@ export const structureNodeContainsCanvas = (
   return node.children.some((child) =>
     structureNodeContainsCanvas(child, canvasIndex),
   );
+};
+
+/**
+ * Resolves IIIF Presentation 3 `thumbnail-nav` Ranges while honoring `no-nav`
+ * exclusions (IIIF Cookbook recipe 0229).
+ */
+export const resolveThumbnailNavRanges = (
+  manifestJson: unknown,
+  canvases: CanvasSummary[],
+  locale: string,
+): ThumbnailNavRange | null => {
+  const root = asRecord(manifestJson);
+  if (!root || canvases.length === 0) return null;
+
+  const rawStructures = asArray(root.structures);
+  if (rawStructures.length === 0) return null;
+
+  const canvasIndexById = new Map<string, number>();
+  canvases.forEach((canvas, idx) => {
+    if (canvas.id) canvasIndexById.set(canvas.id, canvas.index ?? idx);
+  });
+
+  const findThumbnailNavRoot = (
+    entries: unknown[],
+    depth: number,
+  ): Record<string, unknown> | null => {
+    if (depth > 10) return null;
+    for (const entry of entries) {
+      const rec = asRecord(entry);
+      if (!rec) continue;
+      const behaviors = readBehaviors(rec);
+      if (behaviors.includes("no-nav") || behaviors.includes("sequence")) continue;
+      if (behaviors.includes("thumbnail-nav")) return rec;
+      const nested = findThumbnailNavRoot(asArray(rec.items), depth + 1);
+      if (nested) return nested;
+    }
+    return null;
+  };
+
+  const navRoot = findThumbnailNavRoot(rawStructures, 0);
+  if (!navRoot) return null;
+
+  const collected: ThumbnailNavItem[] = [];
+  const visited = new Set<string>();
+
+  const collectItems = (entries: unknown[], depth: number) => {
+    if (depth > 10) return;
+    for (const entry of entries) {
+      const rec = asRecord(entry);
+      if (!rec) continue;
+      const behaviors = readBehaviors(rec);
+      if (behaviors.includes("no-nav") || behaviors.includes("sequence")) continue;
+
+      const id = readId(rec) || `thumb-nav-${depth}-${collected.length}`;
+      if (visited.has(id)) continue;
+      visited.add(id);
+
+      const thumbnailUrl = extractThumbnailUrl(rec.thumbnail);
+      let firstTarget: CanvasTarget | null = null;
+      const childRanges: unknown[] = [];
+
+      for (const item of asArray(rec.items)) {
+        if (isRangeRecord(item)) {
+          childRanges.push(item);
+        } else if (!firstTarget) {
+          firstTarget = resolveCanvasTarget(item, canvasIndexById);
+        }
+      }
+
+      if (thumbnailUrl && firstTarget) {
+        collected.push({
+          id,
+          label:
+            readLangValue(rec.label, locale) ||
+            canvases[firstTarget.canvasIndex]?.label ||
+            "",
+          thumbnailUrl,
+          canvasId: firstTarget.canvasId,
+          canvasIndex: firstTarget.canvasIndex,
+          ...(firstTarget.time ? { time: firstTarget.time } : {}),
+          ...(firstTarget.xywh ? { xywh: firstTarget.xywh } : {}),
+        });
+      }
+
+      if (childRanges.length > 0) {
+        collectItems(childRanges, depth + 1);
+      }
+    }
+  };
+
+  collectItems(asArray(navRoot.items), 0);
+  if (collected.length === 0) return null;
+
+  return {
+    id: readId(navRoot) || "thumbnail-nav",
+    label: readLangValue(navRoot.label, locale),
+    items: collected,
+  };
 };

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   resolveManifestStructures,
+  resolveThumbnailNavRanges,
   structureNodeContainsCanvas,
 } from '../structures';
 
@@ -169,5 +170,72 @@ describe('IIIF structures / book table of contents (0024, 0031)', () => {
     expect(nodes).toHaveLength(2);
     expect(nodes[0]).toMatchObject({ label: 'Volume 1', canvasIndex: 0 });
     expect(nodes[1]).toMatchObject({ label: 'Volume 2', canvasIndex: 2 });
+  });
+
+  it('resolves thumbnail-nav Ranges while excluding no-nav children (0229-behavior-ranges)', () => {
+    const avCanvases = [
+      { id: 'https://example.org/0229/canvas/1', index: 0, label: 'Video' },
+    ];
+    const manifest0229 = {
+      structures: [
+        {
+          id: 'https://example.org/0229/range/1',
+          type: 'Range',
+          behavior: ['thumbnail-nav'],
+          label: { en: ['Thumbnail Navigation'] },
+          items: [
+            {
+              id: 'https://example.org/0229/range/1.1',
+              type: 'Range',
+              behavior: ['no-nav'],
+              label: { en: ['Hidden Intro'] },
+              items: [{ type: 'Canvas', id: 'https://example.org/0229/canvas/1#t=0,9' }],
+              thumbnail: [{ id: 'https://example.org/thumb-hidden.png', type: 'Image' }],
+            },
+            {
+              id: 'https://example.org/0229/range/2',
+              type: 'Range',
+              label: { en: ['9s – 305s'] },
+              items: [{ type: 'Canvas', id: 'https://example.org/0229/canvas/1#t=9,305' }],
+              thumbnail: [{ id: 'https://example.org/thumb-01.png', type: 'Image' }],
+            },
+            {
+              id: 'https://example.org/0229/range/3',
+              type: 'Range',
+              label: { en: ['305s – 610s'] },
+              items: [{ type: 'Canvas', id: 'https://example.org/0229/canvas/1#t=305,610' }],
+              thumbnail: [{ id: 'https://example.org/thumb-02.png', type: 'Image' }],
+            },
+          ],
+        },
+      ],
+    };
+
+    // thumbnail-nav is excluded from text ToC tree
+    expect(resolveManifestStructures(manifest0229, avCanvases, 'en')).toEqual([]);
+
+    const thumbNav = resolveThumbnailNavRanges(manifest0229, avCanvases, 'en');
+    expect(thumbNav).toEqual({
+      id: 'https://example.org/0229/range/1',
+      label: 'Thumbnail Navigation',
+      items: [
+        {
+          id: 'https://example.org/0229/range/2',
+          label: '9s – 305s',
+          thumbnailUrl: 'https://example.org/thumb-01.png',
+          canvasId: 'https://example.org/0229/canvas/1',
+          canvasIndex: 0,
+          time: { start: 9, end: 305 },
+        },
+        {
+          id: 'https://example.org/0229/range/3',
+          label: '305s – 610s',
+          thumbnailUrl: 'https://example.org/thumb-02.png',
+          canvasId: 'https://example.org/0229/canvas/1',
+          canvasIndex: 0,
+          time: { start: 305, end: 610 },
+        },
+      ],
+    });
   });
 });

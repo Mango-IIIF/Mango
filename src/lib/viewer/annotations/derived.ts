@@ -1,4 +1,4 @@
-import { derived, type Readable } from "svelte/store";
+import { derived, readable, type Readable } from "svelte/store";
 import { getCanvasAnnotations } from "../../iiif/annotationResolver";
 import type { ResolvedAnnotation } from "../../iiif/annotationResolver";
 import {
@@ -218,15 +218,22 @@ const localizeAnnotation = (
   annotation: ResolvedAnnotation,
   preferredLanguages: readonly string[],
   canvasId?: string,
+  externalStylesheets?: Record<string, string>,
 ): ResolvedAnnotation => {
   if (!annotation.document) return annotation;
   const projected = projectToResolved(annotation.document, {
     provenance: annotation.provenance,
     canvasId,
     policy: { preferredLanguages },
+    externalStylesheets,
   });
   return projected
-    ? { ...projected, id: annotation.id, provenance: annotation.provenance }
+    ? {
+        ...projected,
+        id: annotation.id,
+        provenance: annotation.provenance,
+        ...(annotation.pageLabel ? { pageLabel: annotation.pageLabel } : {}),
+      }
     : annotation;
 };
 
@@ -254,6 +261,9 @@ export const createAnnotationDerivedStores = ({
           ),
         );
 
+  const annotationStylesheets =
+    state.annotationStylesheets ?? readable<Record<string, string>>({});
+
   const annotations = derived(
     [
       manifestEntry,
@@ -263,6 +273,7 @@ export const createAnnotationDerivedStores = ({
       state.externalAnnotations,
       state.removedAnnotationIds,
       preferredLanguages,
+      annotationStylesheets,
     ],
     ([
       entry,
@@ -272,6 +283,7 @@ export const createAnnotationDerivedStores = ({
       externalAnnotations,
       removedAnnotationIds,
       langs,
+      stylesheets,
     ]) => {
       if (!entry?.manifesto || list.length === 0) {
         return [] as ResolvedAnnotation[];
@@ -288,7 +300,9 @@ export const createAnnotationDerivedStores = ({
         [...manifestAnnotations, ...(externalAnnotations[key] ?? [])],
         userAnnotations[key] ?? [],
         removedAnnotationIds[key] ?? [],
-      ).map((annotation) => localizeAnnotation(annotation, langs, canvas?.id));
+      ).map((annotation) =>
+        localizeAnnotation(annotation, langs, canvas?.id, stylesheets),
+      );
     },
   );
 

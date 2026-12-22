@@ -169,6 +169,7 @@ export const resetManifestScopedState = (
   state.mediaTime.set(0);
   state.mediaDuration.set(undefined);
   state.externalAnnotations.set({});
+  state.annotationStylesheets.set({});
   state.userAnnotations.set({});
   state.removedAnnotationIds.set({});
 };

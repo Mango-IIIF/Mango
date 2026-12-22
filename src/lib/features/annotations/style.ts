@@ -37,7 +37,7 @@ export type PresentationHints = {
  * is an SVG shape, and a property that cannot change a shape's outline or fill
  * has no business arriving with an annotation.
  */
-const ALLOWED_PROPERTIES = new Set([
+const ALLOWED_SHAPE_PROPERTIES = new Set([
   'stroke',
   'fill',
   'stroke-width',
@@ -47,6 +47,23 @@ const ALLOWED_PROPERTIES = new Set([
   'stroke-linecap',
   'stroke-linejoin',
   'opacity',
+]);
+
+const ALLOWED_BODY_PROPERTIES = new Set([
+  'color',
+  'background-color',
+  'border-color',
+  'border-width',
+  'border-style',
+  'font-weight',
+  'font-style',
+  'text-decoration',
+  'opacity',
+]);
+
+const ALLOWED_PROPERTIES = new Set([
+  ...ALLOWED_SHAPE_PROPERTIES,
+  ...ALLOWED_BODY_PROPERTIES,
 ]);
 
 /** Bounds on stylesheet parsing. A stylesheet is third-party input. */
@@ -152,37 +169,114 @@ const hintsFromDeclarations = (
 ): PresentationHints => {
   const strokeWidth = Number.parseFloat(declarations['stroke-width'] ?? '');
   const opacity = Number.parseFloat(declarations.opacity ?? '');
+  const strokeColor =
+    declarations.stroke ?? declarations['border-color'] ?? declarations.color;
+  const fillColor = declarations.fill ?? declarations['background-color'];
   return {
-    ...(declarations.stroke ? { strokeColor: declarations.stroke } : {}),
-    ...(declarations.fill ? { fillColor: declarations.fill } : {}),
+    ...(strokeColor ? { strokeColor } : {}),
+    ...(fillColor ? { fillColor } : {}),
     ...(Number.isFinite(strokeWidth) ? { strokeWidth } : {}),
     ...(Number.isFinite(opacity) ? { opacity } : {}),
   };
+};
+
+const collectStylesheetSources = (
+  annotation: CanonicalAnnotation,
+  externalStylesheets?: Record<string, string>,
+): string[] => {
+  const sources: string[] = [];
+  for (const stylesheet of annotation.stylesheets) {
+    if (!stylesheet.isReference && stylesheet.value) {
+      sources.push(stylesheet.value);
+    } else if (
+      stylesheet.isReference &&
+      stylesheet.id &&
+      externalStylesheets?.[stylesheet.id]
+    ) {
+      sources.push(externalStylesheets[stylesheet.id]);
+    }
+  }
+  return sources;
+};
+
+const declarationsForStyleClass = (
+  annotation: CanonicalAnnotation,
+  styleClass: string | undefined,
+  externalStylesheets?: Record<string, string>,
+): { declarations?: Record<string, string>; rejected: string[]; unresolved: boolean } => {
+  if (!styleClass) return { rejected: [], unresolved: false };
+  const rejected: string[] = [];
+  let merged: Record<string, string> | undefined;
+  for (const cssText of collectStylesheetSources(annotation, externalStylesheets)) {
+    const parsed = parseAnnotationCss(cssText);
+    rejected.push(...parsed.rejected);
+    for (const rule of parsed.rules) {
+      if (rule.className === styleClass) {
+        merged = { ...(merged ?? {}), ...rule.declarations };
+      }
+    }
+  }
+  if (!merged) return { rejected, unresolved: true };
+  return { declarations: merged, rejected, unresolved: false };
 };
 
 /**
  * Reads the presentation hints an annotation's own stylesheet defines for a
  * class.
  *
- * External stylesheet references are recognised and ignored: resolving one
- * means fetching a URL a stranger supplied, and that decision belongs to the
- * host, not to a render pass. The class then has no applicable stylesheet, the
- * shape renders in the normal theme, and the caller reports the diagnostic.
+ * External stylesheet references are ignored by default: resolving one means
+ * fetching a URL a stranger supplied, and that decision belongs to the host,
+ * not to a render pass. When the host opts in and passes fetched CSS text via
+ * `externalStylesheets`, it is parsed through the exact same allowlisted parser.
  */
 export const hintsForStyleClass = (
   annotation: CanonicalAnnotation,
   styleClass: string | undefined,
+  externalStylesheets?: Record<string, string>,
 ): { hints?: PresentationHints; rejected: string[]; unresolved: boolean } => {
-  if (!styleClass) return { rejected: [], unresolved: false };
-  const rejected: string[] = [];
-  for (const stylesheet of annotation.stylesheets) {
-    if (stylesheet.isReference || !stylesheet.value) continue;
-    const parsed = parseAnnotationCss(stylesheet.value);
-    rejected.push(...parsed.rejected);
-    const rule = parsed.rules.find((entry) => entry.className === styleClass);
-    if (rule) return { hints: hintsFromDeclarations(rule.declarations), rejected, unresolved: false };
+  const { declarations, rejected, unresolved } = declarationsForStyleClass(
+    annotation,
+    styleClass,
+    externalStylesheets,
+  );
+  if (!declarations) return { rejected, unresolved };
+  const hints = hintsFromDeclarations(declarations);
+  return {
+    ...(Object.keys(hints).length > 0 ? { hints } : {}),
+    rejected,
+    unresolved: false,
+  };
+};
+
+/**
+ * Reads safe inline CSS declarations for an annotation body's `styleClass`
+ * (e.g. `.author1note` in IIIF Cookbook recipe 0045).
+ */
+export const bodyStyleForStyleClass = (
+  annotation: CanonicalAnnotation,
+  styleClass: string | undefined,
+  externalStylesheets?: Record<string, string>,
+): string | undefined => {
+  const { declarations } = declarationsForStyleClass(
+    annotation,
+    styleClass,
+    externalStylesheets,
+  );
+  if (!declarations) return undefined;
+  const entries: string[] = [];
+  for (const [prop, val] of Object.entries(declarations)) {
+    if (ALLOWED_BODY_PROPERTIES.has(prop)) {
+      entries.push(`${prop}: ${val}`);
+    }
   }
-  return { rejected, unresolved: true };
+  if (entries.length === 0) return undefined;
+  if (declarations['border-color'] && !declarations['border-style']) {
+    entries.push('border-style: solid');
+  }
+  if (declarations['border-color'] && !declarations['border-width']) {
+    entries.push('border-width: 1px');
+  }
+  return entries.join('; ');
 };
 
 /* ------------------------------------------------------------------------- */

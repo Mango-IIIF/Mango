@@ -14,6 +14,7 @@
     rendererComponent?: RendererComponent | null;
     avController?: AVPlayerController;
     source?: MediaSource | null;
+    placeholderImageUrl?: string | null;
     annotations?: ResolvedAnnotation[];
     highlightIds?: string[];
     activeAnnotationId?: string | null;
@@ -43,6 +44,7 @@
     rendererComponent = null,
     avController = undefined,
     source = null,
+    placeholderImageUrl = null,
     annotations = [],
     highlightIds = [],
     activeAnnotationId = null,
@@ -125,6 +127,7 @@
     bind:this={rendererInstance}
     controller={avController}
     source={source}
+    {placeholderImageUrl}
     {annotations}
     {highlightIds}
     {activeAnnotationId}
