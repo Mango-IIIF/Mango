@@ -28,6 +28,7 @@
     ActiveLayoutImage,
     ImageRendererExtension,
   } from '../core/types/renderer';
+  import type { ViewingDirection } from '../viewer/iiif/behaviors';
 
   interface Props {
     source?: MediaSource | null;
@@ -38,6 +39,7 @@
     activeAnnotationId?: string | null;
     hoverAnnotationId?: string | null;
     layoutMode?: 'single' | 'two-page' | 'continuous';
+    viewingDirection?: ViewingDirection;
     activeLayoutImages?: ActiveLayoutImage[];
     osdConfig?: Record<string, unknown>;
     legacyOsdConfig?: ViewerConfig['osd'];
@@ -62,6 +64,7 @@
     activeAnnotationId = null,
     hoverAnnotationId = null,
     layoutMode = 'single',
+    viewingDirection = 'left-to-right',
     activeLayoutImages = [],
     osdConfig = {},
     legacyOsdConfig = undefined,
@@ -142,6 +145,7 @@
     {activeAnnotationId}
     {hoverAnnotationId}
     {layoutMode}
+    {viewingDirection}
     {activeLayoutImages}
     {osdConfig}
     {legacyOsdConfig}

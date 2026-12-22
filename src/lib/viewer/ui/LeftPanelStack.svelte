@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { getViewerContext } from '../context';
   import { t } from '../../core/i18n';
   import PluginSlot from '../../plugins/PluginSlot.svelte';
   import type { PluginContext, ViewerPlugin } from '../../core/types/plugin';
@@ -34,7 +33,10 @@
     pluginContext: Omit<PluginContext, 'mount'>;
     onpanelToggle?: (panel: 'collection' | 'annotations' | 'tools' | 'search' | 'metadata' | 'contents' | 'settings' | 'layers' | 'compare' | 'thumbnails', open: boolean) => void;
     oncollectionSelect?: (selection: CollectionSelection) => void;
-    oncanvasSelect?: (payload: { index: number }) => void;
+    oncanvasSelect?: (payload: {
+      index: number;
+      xywh?: { x: number; y: number; w: number; h: number };
+    }) => void;
     onviewall?: () => void;
   }
 
@@ -60,8 +62,6 @@
     onviewall,
   }: Props = $props();
 
-  const viewer = getViewerContext();
-  const mediaType = viewer.derived.mediaType;
   let MetadataPanel = $state<Component<{
     redesigned?: boolean;
     onclose?: () => void;
@@ -135,10 +135,11 @@
   {/if}
 
   {#if loaded.contents}
-    <div hidden={!showContents || !($mediaType === 'audio' || $mediaType === 'video')}>
+    <div hidden={!showContents}>
       <ContentsPanel
         {redesigned}
         selectedTab={contentsTab}
+        {oncanvasSelect}
         onclose={() => onpanelToggle?.('contents', false)}
       />
     </div>

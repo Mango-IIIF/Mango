@@ -19,6 +19,7 @@
     Shrink,
   } from '@lucide/svelte';
   import type { Component, Snippet } from 'svelte';
+  import { readable } from 'svelte/store';
   import { t } from '../../core/i18n';
   import type { ViewerAVLayout } from '../../core/types/config';
   import { attachCompactChaptersStyles } from '../av/chaptersStyles';
@@ -80,6 +81,9 @@
     manifestProviders,
     manifestGeoLocation,
   } = viewer.derived;
+  const manifestHomepages = viewer.derived.manifestHomepages ?? readable([]);
+  const manifestSeeAlso = viewer.derived.manifestSeeAlso ?? readable([]);
+  const manifestRenderings = viewer.derived.manifestRenderings ?? readable([]);
   const panelAnnotations = viewer.derived.displayAnnotations ?? overlayAnnotations;
   const avController = av.controller;
 
@@ -120,6 +124,9 @@
       $manifestTitle ||
         $manifestDescription ||
         $manifestProviders.length > 0 ||
+        $manifestHomepages.length > 0 ||
+        $manifestSeeAlso.length > 0 ||
+        $manifestRenderings.length > 0 ||
         $manifestAttribution.value ||
         $manifestLicence ||
         $manifestMetadata.length > 0 ||

@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  resolveCanvasMetadata,
   resolveManifestAttribution,
   resolveManifestDescription,
   resolveManifestGeoLocation,
+  resolveManifestHomepages,
+  resolveManifestRenderings,
+  resolveManifestSeeAlso,
+  resolveManifestStart,
   resolveManifestTitle,
   resolveMetadataItems,
 } from '../manifestMetadata';
@@ -114,5 +119,206 @@ describe('manifest metadata language maps', () => {
 
   it('returns null when the manifest has no navPlace point', () => {
     expect(resolveManifestGeoLocation(null, {}, 'en')).toBeNull();
+  });
+
+  it('resolves manifest-level homepage, seeAlso, and rendering links (0047, 0053, 0046)', () => {
+    const manifest = {
+      homepage: [
+        {
+          id: 'https://example.org/object/123',
+          type: 'Text',
+          label: { en: ['View on museum site'], fr: ['Voir sur le site du musée'] },
+          format: 'text/html',
+        },
+      ],
+      seeAlso: [
+        {
+          id: 'https://example.org/object/123.xml',
+          type: 'Dataset',
+          label: { en: ['MODS Metadata'] },
+          format: 'application/xml',
+          profile: 'http://www.loc.gov/standards/mods/v3/mods-3-6.xsd',
+        },
+      ],
+      rendering: [
+        {
+          id: 'https://example.org/object/123.pdf',
+          type: 'Text',
+          label: { en: ['Download as PDF'] },
+          format: 'application/pdf',
+        },
+      ],
+    };
+
+    expect(resolveManifestHomepages(undefined, manifest, 'fr')).toEqual([
+      {
+        id: 'https://example.org/object/123',
+        label: 'Voir sur le site du musée',
+        format: 'text/html',
+      },
+    ]);
+
+    expect(resolveManifestSeeAlso(undefined, manifest, 'en')).toEqual([
+      {
+        id: 'https://example.org/object/123.xml',
+        label: 'MODS Metadata',
+        format: 'application/xml',
+        profile: 'http://www.loc.gov/standards/mods/v3/mods-3-6.xsd',
+      },
+    ]);
+
+    expect(resolveManifestRenderings(undefined, manifest, 'en')).toEqual([
+      {
+        id: 'https://example.org/object/123.pdf',
+        label: 'Download as PDF',
+        format: 'application/pdf',
+      },
+    ]);
+  });
+
+  it('resolves Presentation 3 start canvas, SpecificResource start, and Presentation 2 startCanvas (0202, 0015)', () => {
+    expect(
+      resolveManifestStart(undefined, {
+        start: { id: 'https://example.org/canvas/p2', type: 'Canvas' },
+      }),
+    ).toEqual({ canvasId: 'https://example.org/canvas/p2' });
+
+    expect(
+      resolveManifestStart(undefined, {
+        start: {
+          type: 'SpecificResource',
+          source: 'https://example.org/canvas/p3',
+          selector: { type: 'PointSelector', t: 120.5 },
+        },
+      }),
+    ).toEqual({ canvasId: 'https://example.org/canvas/p3', time: 120.5 });
+
+    expect(
+      resolveManifestStart(undefined, {
+        start: {
+          type: 'SpecificResource',
+          source: { id: 'https://example.org/canvas/p4', type: 'Canvas' },
+          selector: { type: 'FragmentSelector', value: 'xywh=10,20,300,400' },
+        },
+      }),
+    ).toEqual({
+      canvasId: 'https://example.org/canvas/p4',
+      xywh: { x: 10, y: 20, w: 300, h: 400 },
+    });
+
+    expect(
+      resolveManifestStart(undefined, {
+        sequences: [{ startCanvas: 'https://example.org/v2/canvas/2' }],
+      }),
+    ).toEqual({ canvasId: 'https://example.org/v2/canvas/2' });
+  });
+
+  it('preserves multi-value language map arrays on metadata items (0118)', () => {
+    const manifest = {
+      metadata: [
+        {
+          label: { en: ['Creators'] },
+          value: {
+            en: ['Jane Doe', 'John Smith', 'Ada Lovelace'],
+          },
+        },
+      ],
+    };
+
+    const items = resolveMetadataItems(undefined, manifest, 'en');
+    expect(items).toEqual([
+      {
+        label: 'Creators',
+        value: 'Jane Doe John Smith Ada Lovelace',
+        values: ['Jane Doe', 'John Smith', 'Ada Lovelace'],
+      },
+    ]);
+  });
+
+  it('resolves canvas-level metadata, summary, rights, and links (0029)', () => {
+    const manifest = {
+      items: [
+        {
+          id: 'https://example.org/canvas/1',
+          type: 'Canvas',
+          label: { en: ['Folio 1r'], fr: ['Folio 1r'] },
+          summary: { en: ['Opening illuminated page'] },
+          rights: 'https://creativecommons.org/licenses/by/4.0/',
+          requiredStatement: {
+            label: { en: ['Credit'] },
+            value: { en: ['Special Collections'] },
+          },
+          metadata: [
+            {
+              label: { en: ['Inscriptions'] },
+              value: { en: ['Line 1', 'Line 2'] },
+            },
+          ],
+          homepage: [
+            {
+              id: 'https://example.org/canvas/1/page',
+              label: { en: ['Canvas record'] },
+            },
+          ],
+          rendering: [
+            {
+              id: 'https://example.org/canvas/1.txt',
+              label: { en: ['Plain text'] },
+              format: 'text/plain',
+            },
+          ],
+          seeAlso: [
+            {
+              id: 'https://example.org/canvas/1.xml',
+              label: { en: ['ALTO XML'] },
+              format: 'application/xml',
+            },
+          ],
+        },
+      ],
+    };
+
+    const canvasMeta = resolveCanvasMetadata(
+      manifest,
+      'https://example.org/canvas/1',
+      0,
+      'en',
+    );
+
+    expect(canvasMeta).toEqual({
+      label: 'Folio 1r',
+      summary: 'Opening illuminated page',
+      attribution: { label: 'Credit', value: 'Special Collections' },
+      licence: 'https://creativecommons.org/licenses/by/4.0/',
+      metadata: [
+        {
+          label: 'Inscriptions',
+          value: 'Line 1 Line 2',
+          values: ['Line 1', 'Line 2'],
+        },
+      ],
+      homepages: [
+        {
+          id: 'https://example.org/canvas/1/page',
+          label: 'Canvas record',
+        },
+      ],
+      renderings: [
+        {
+          id: 'https://example.org/canvas/1.txt',
+          label: 'Plain text',
+          format: 'text/plain',
+        },
+      ],
+      seeAlso: [
+        {
+          id: 'https://example.org/canvas/1.xml',
+          label: 'ALTO XML',
+          format: 'application/xml',
+        },
+      ],
+    });
+
+    expect(resolveCanvasMetadata({ items: [{ id: 'empty' }] }, 'empty', 0, 'en')).toBeNull();
   });
 });

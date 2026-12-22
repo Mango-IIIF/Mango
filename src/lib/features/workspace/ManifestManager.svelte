@@ -14,7 +14,7 @@
     X,
   } from '@lucide/svelte';
   import { fetchManifest, manifestsStore } from '../../core/state/manifests';
-  import { resolveCanvasThumbnail } from '../../viewer/iiif/thumbnails';
+  import { resolveManifestThumbnail } from '../../viewer/iiif/thumbnails';
   import iiifIcon from './iiif_bw.svg';
   import type { WorkspaceStore } from './workspaceStore.svelte';
   import { t } from '../../core/i18n';
@@ -184,7 +184,7 @@
         const entry = get(manifestsStore)[manifest.id];
         thumbnails = {
           ...thumbnails,
-          [manifest.id]: resolveCanvasThumbnail(entry?.manifesto),
+          [manifest.id]: resolveManifestThumbnail(entry?.manifesto, entry?.json),
         };
       }),
     );

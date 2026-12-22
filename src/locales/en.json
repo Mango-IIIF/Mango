@@ -137,14 +137,20 @@
         "license": "License",
         "empty": "No manifest metadata available.",
         "provider": "Resource provided by",
-        "resourceTitle": "Title"
+        "resourceTitle": "Title",
+        "homepage": "Homepage",
+        "seeAlso": "See also",
+        "rendering": "Alternative formats",
+        "currentPage": "Current page"
       },
       "layers": {
         "label": "Layers panel",
         "title": "Layers",
         "close": "Close layers",
         "baseImage": "Base Image",
-        "layerNumber": "Layer {number}"
+        "layerNumber": "Layer {number}",
+        "solo": "Only",
+        "showOnly": "Show only {name}"
       }
     },
     "stage": {

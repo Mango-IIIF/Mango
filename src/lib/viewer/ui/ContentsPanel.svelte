@@ -5,33 +5,49 @@
     MangoAVChaptersElement,
     MangoAVTranscriptElement,
   } from '@mango-iiif/av';
+  import { readable } from 'svelte/store';
   import { getViewerContext } from '../context';
   import { t } from '../../core/i18n';
   import { attachCompactChaptersStyles } from '../av/chaptersStyles';
+  import type { StructureNode } from '../iiif/structures';
   import PanelCloseButton from './PanelCloseButton.svelte';
+  import StructureTree from './StructureTree.svelte';
 
   interface Props {
     redesigned?: boolean;
     selectedTab?: 'toc' | 'transcript';
     onclose?: () => void;
+    oncanvasSelect?: (payload: {
+      index: number;
+      xywh?: { x: number; y: number; w: number; h: number };
+    }) => void;
   }
 
   let {
     redesigned = false,
     selectedTab = 'toc',
     onclose = undefined,
+    oncanvasSelect = undefined,
   }: Props = $props();
 
   const viewer = getViewerContext();
-  const { avChaptersAvailable, avTranscriptAvailable } = viewer.derived;
+  const {
+    avChaptersAvailable,
+    avTranscriptAvailable,
+    mediaType,
+  } = viewer.derived;
+  const manifestStructures = viewer.derived.manifestStructures ?? readable<StructureNode[]>([]);
+  const bookChaptersAvailable = viewer.derived.bookChaptersAvailable ?? readable(false);
+  const { selectedCanvasIndex } = viewer.state;
   const avController = viewer.derived.av.controller;
 
   let activeTab = $state<'toc' | 'transcript'>('toc');
   let chaptersElement: MangoAVChaptersElement | null = $state(null);
   let transcriptElement: MangoAVTranscriptElement | null = $state(null);
 
-  let hasToc = $derived($avChaptersAvailable);
-  let hasTranscript = $derived($avTranscriptAvailable);
+  let isAV = $derived($mediaType === 'audio' || $mediaType === 'video');
+  let hasToc = $derived(isAV ? $avChaptersAvailable : $bookChaptersAvailable);
+  let hasTranscript = $derived(isAV && $avTranscriptAvailable);
 
   $effect(() => {
     if (selectedTab === 'transcript' && hasTranscript) {
@@ -60,6 +76,18 @@
   $effect(() => {
     if (transcriptElement) transcriptElement.controller = avController;
   });
+
+  const handleStructureSelect = (node: StructureNode) => {
+    if (node.canvasIndex === undefined) return;
+    if (oncanvasSelect) {
+      oncanvasSelect({
+        index: node.canvasIndex,
+        ...(node.xywh ? { xywh: node.xywh } : {}),
+      });
+    } else {
+      viewer.controller.setCanvasByIndex(node.canvasIndex);
+    }
+  };
 </script>
 
 <section class="panel panel--contents" aria-label={$t('viewer.panels.contents.label')}>
@@ -111,10 +139,18 @@
     {#if activeTab === 'toc'}
       {#if !hasToc}
         <div class="panel__empty">{$t('viewer.panels.contents.emptyToc')}</div>
-      {:else}
+      {:else if isAV}
         <mango-av-chapters bind:this={chaptersElement}>
           <span slot="heading" hidden></span>
         </mango-av-chapters>
+      {:else}
+        <nav class="contents-toc" aria-label={$t('viewer.panels.contents.tocLabel')}>
+          <StructureTree
+            nodes={$manifestStructures}
+            selectedCanvasIndex={$selectedCanvasIndex}
+            onselect={handleStructureSelect}
+          />
+        </nav>
       {/if}
     {:else}
       {#if !hasTranscript}
@@ -144,5 +180,9 @@
     --mango-av-panel-padding: 0;
     --mango-av-list-height: none;
     --mango-av-radius: 0;
+  }
+
+  .contents-toc {
+    min-width: 0;
   }
 </style>

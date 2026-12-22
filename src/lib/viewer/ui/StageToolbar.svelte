@@ -3,6 +3,7 @@
   import { House, RotateCwSquare } from '@lucide/svelte';
   import { t } from '../../core/i18n';
   import type { MediaType } from '../../iiif/mediaResolver';
+  import type { ViewingDirection } from '../iiif/behaviors';
   import type { ViewportState } from '../../core/state/viewportState.svelte';
   import { VIEWPORT_STATE_CONTEXT_KEY } from '../../core/state/viewportState.svelte';
 
@@ -15,6 +16,7 @@
     totalCanvases?: number;
     zoomPercent?: number;
     rotation?: number;
+    viewingDirection?: ViewingDirection;
     onhome?: () => void;
     onzoomIn?: () => void;
     onzoomOut?: () => void;
@@ -34,6 +36,7 @@
     totalCanvases = 0,
     zoomPercent = 100,
     rotation = 0,
+    viewingDirection = 'left-to-right',
     onhome = undefined,
     onzoomIn = undefined,
     onzoomOut = undefined,
@@ -241,7 +244,10 @@
 
     <span class="stage__toolbar-separator" aria-hidden="true"></span>
 
-    <div class="stage__toolbar-group">
+    <div
+      class="stage__toolbar-group"
+      class:stage__toolbar-group--rtl={viewingDirection === 'right-to-left'}
+    >
       <button
         class="stage__toolbar-button"
         type="button"
@@ -454,6 +460,14 @@
 
   .stage__toolbar-group--single {
     border-radius: var(--stage-toolbar-radius);
+  }
+
+  .stage__toolbar-group--rtl {
+    flex-direction: row-reverse;
+  }
+
+  .stage__toolbar-group--rtl .stage__toolbar-button svg {
+    transform: scaleX(-1);
   }
 
   .stage__toolbar-button {

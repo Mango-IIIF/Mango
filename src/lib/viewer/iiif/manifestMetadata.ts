@@ -1,6 +1,22 @@
 import type { ManifestoManifest } from "./manifestoAdapter";
+import { findRawCanvasJson } from "./behaviors";
 
-export type ManifestMetadataItem = { label: string; value: string };
+export type ManifestMetadataItem = {
+  label: string;
+  value: string;
+  /** Individual values when a IIIF language map array carries multiple entries (0118). */
+  values?: string[];
+};
+export type CanvasMetadataSummary = {
+  label: string;
+  summary: string;
+  attribution: ManifestAttribution;
+  licence: string;
+  metadata: ManifestMetadataItem[];
+  homepages: ManifestLinkResource[];
+  seeAlso: ManifestLinkResource[];
+  renderings: ManifestLinkResource[];
+};
 export type ManifestAttribution = { label: string; value: string };
 export type ManifestProvider = {
   id: string;
@@ -21,6 +37,12 @@ export type ManifestProvider = {
     format?: string;
     profile?: string;
   };
+};
+export type ManifestLinkResource = {
+  id: string;
+  label: string;
+  format?: string;
+  profile?: string;
 };
 export type ManifestGeoLocation = {
   label: string;
@@ -49,50 +71,65 @@ const call = (value: unknown, method: string): unknown => {
 const resolveResourceId = (value: unknown): string =>
   normaliseLangValue(property(value, "id") ?? property(value, "@id"), "en");
 
-const normaliseLangValue = (value: unknown, locale: string): string => {
-  if (value == null) return "";
+const normaliseLangValues = (value: unknown, locale: string): string[] => {
+  if (value == null) return [];
   if (typeof value === "string" || typeof value === "number") {
-    return String(value);
+    const text = String(value).trim();
+    return text ? [text] : [];
   }
   if (Array.isArray(value)) {
-    if (value.length === 0) return "";
+    if (value.length === 0) return [];
     const first = value[0];
     if (first && typeof first === "object" && "value" in first) {
-      const match =
-        value.find(
-          (entry) => entry?.locale === locale || entry?.language === locale,
-        ) ||
-        value.find(
-          (entry) => entry?.locale === "en" || entry?.language === "en",
-        ) ||
-        value.find((entry) => !entry?.locale && !entry?.language) ||
-        first;
-      return normaliseLangValue(
-        (match as { value?: unknown })?.value ?? match,
-        locale,
+      const languageKey = locale?.split("-")[0] ?? locale;
+      const matches = value.filter(
+        (entry) =>
+          entry?.locale === locale ||
+          entry?.language === locale ||
+          entry?.locale === languageKey ||
+          entry?.language === languageKey,
+      );
+      const fallback =
+        matches.length > 0
+          ? matches
+          : value.filter(
+              (entry) => entry?.locale === "en" || entry?.language === "en",
+            );
+      const chosen =
+        fallback.length > 0
+          ? fallback
+          : value.filter((entry) => !entry?.locale && !entry?.language);
+      const selected = chosen.length > 0 ? chosen : [first];
+      return selected.flatMap((entry) =>
+        normaliseLangValues((entry as { value?: unknown })?.value ?? entry, locale),
       );
     }
-    return value
-      .map((entry) => normaliseLangValue(entry, locale))
-      .filter(Boolean)
-      .join(" ");
+    return value.flatMap((entry) => normaliseLangValues(entry, locale));
   }
   if (typeof value === "object") {
     if ("value" in value) {
-      return normaliseLangValue((value as { value?: unknown }).value, locale);
+      return normaliseLangValues((value as { value?: unknown }).value, locale);
+    }
+    if ("@value" in value) {
+      return normaliseLangValues((value as { "@value"?: unknown })["@value"], locale);
     }
     const map = value as Record<string, unknown>;
     const languageKey = locale?.split("-")[0] ?? locale;
-    if (locale && map[locale]) return normaliseLangValue(map[locale], locale);
+    if (locale && map[locale]) return normaliseLangValues(map[locale], locale);
     if (languageKey && map[languageKey]) {
-      return normaliseLangValue(map[languageKey], locale);
+      return normaliseLangValues(map[languageKey], locale);
     }
-    if (map.en) return normaliseLangValue(map.en, locale);
+    if (map.en) return normaliseLangValues(map.en, locale);
+    if (map.none) return normaliseLangValues(map.none, locale);
     const firstKey = Object.keys(map)[0];
-    if (firstKey) return normaliseLangValue(map[firstKey], locale);
+    if (firstKey) return normaliseLangValues(map[firstKey], locale);
   }
-  return String(value);
+  const fallback = String(value).trim();
+  return fallback ? [fallback] : [];
 };
+
+const normaliseLangValue = (value: unknown, locale: string): string =>
+  normaliseLangValues(value, locale).join(" ");
 
 export const resolveMetadataItems = (
   manifestoObject: ManifestoManifest | undefined,
@@ -116,11 +153,73 @@ export const resolveMetadataItems = (
         property(manifestoItem, "value") ??
         call(manifestoItem, "getValue");
       const label = normaliseLangValue(labelSource, locale);
-      const value = normaliseLangValue(valueSource, locale);
+      const values = normaliseLangValues(valueSource, locale);
+      const value = values.join(" ");
       if (!label && !value) return null;
-      return { label, value };
+      return values.length > 1 ? { label, value, values } : { label, value };
     })
     .filter((item): item is ManifestMetadataItem => item !== null);
+};
+
+/**
+ * Resolves metadata, summary, requiredStatement, rights, homepage, seeAlso, and
+ * rendering properties defined directly on the active Canvas (Cookbook recipe 0029).
+ */
+export const resolveCanvasMetadata = (
+  manifestJson: unknown,
+  canvasId: string | undefined,
+  canvasIndex: number,
+  locale: string,
+): CanvasMetadataSummary | null => {
+  const rawCanvas = findRawCanvasJson(manifestJson, canvasId, canvasIndex);
+  if (!rawCanvas) return null;
+
+  const label = normaliseLangValue(property(rawCanvas, "label"), locale);
+  const summary = normaliseLangValue(
+    property(rawCanvas, "summary") ?? property(rawCanvas, "description"),
+    locale,
+  );
+  const rawRequired = property(rawCanvas, "requiredStatement");
+  const attribution: ManifestAttribution = {
+    label: normaliseLangValue(property(rawRequired, "label"), locale),
+    value: normaliseLangValue(
+      property(rawRequired, "value") ?? property(rawCanvas, "attribution"),
+      locale,
+    ),
+  };
+  const licence = normaliseLangValue(
+    property(rawCanvas, "rights") ?? property(rawCanvas, "license"),
+    locale,
+  );
+  const metadata = resolveMetadataItems(undefined, rawCanvas, locale);
+  const homepages = resolveLinkResources(
+    property(rawCanvas, "homepage") ?? property(rawCanvas, "related"),
+    locale,
+  );
+  const seeAlso = resolveLinkResources(property(rawCanvas, "seeAlso"), locale);
+  const renderings = resolveLinkResources(property(rawCanvas, "rendering"), locale);
+
+  const hasDetails =
+    Boolean(summary) ||
+    Boolean(attribution.value) ||
+    Boolean(licence) ||
+    metadata.length > 0 ||
+    homepages.length > 0 ||
+    seeAlso.length > 0 ||
+    renderings.length > 0;
+
+  if (!hasDetails) return null;
+
+  return {
+    label,
+    summary,
+    attribution,
+    licence,
+    metadata,
+    homepages,
+    seeAlso,
+    renderings,
+  };
 };
 
 export const resolveManifestTitle = (
@@ -243,6 +342,175 @@ export const resolveManifestProviders = (
       return resolvedProvider;
     })
     .filter((provider): provider is ManifestProvider => provider !== null);
+};
+
+const resolveLinkResources = (
+  raw: unknown,
+  locale: string,
+): ManifestLinkResource[] => {
+  const seen = new Set<string>();
+  return normaliseArray(raw)
+    .map((entry: unknown) => {
+      if (typeof entry === "string") {
+        const id = entry.trim();
+        if (!id || seen.has(id)) return null;
+        seen.add(id);
+        return { id, label: "" };
+      }
+      const id = resolveResourceId(entry).trim();
+      if (!id || seen.has(id)) return null;
+      seen.add(id);
+      const label = normaliseLangValue(
+        property(entry, "label") ?? call(entry, "getLabel"),
+        locale,
+      );
+      const format = normaliseLangValue(
+        property(entry, "format") ?? call(entry, "getFormat"),
+        locale,
+      );
+      const profile = normaliseLangValue(
+        property(entry, "profile") ?? call(entry, "getProfile"),
+        locale,
+      );
+      return {
+        id,
+        label,
+        ...(format ? { format } : {}),
+        ...(profile ? { profile } : {}),
+      };
+    })
+    .filter((entry): entry is ManifestLinkResource => entry !== null);
+};
+
+export const resolveManifestHomepages = (
+  manifestoObject: ManifestoManifest | undefined,
+  manifestJson: unknown,
+  locale: string,
+): ManifestLinkResource[] => {
+  const raw =
+    property(manifestJson, "homepage") ??
+    manifestoObject?.getProperty?.("homepage") ??
+    property(manifestJson, "related") ??
+    manifestoObject?.getProperty?.("related");
+  return resolveLinkResources(raw, locale);
+};
+
+export const resolveManifestSeeAlso = (
+  manifestoObject: ManifestoManifest | undefined,
+  manifestJson: unknown,
+  locale: string,
+): ManifestLinkResource[] => {
+  const raw =
+    property(manifestJson, "seeAlso") ??
+    manifestoObject?.getProperty?.("seeAlso");
+  return resolveLinkResources(raw, locale);
+};
+
+export const resolveManifestRenderings = (
+  manifestoObject: ManifestoManifest | undefined,
+  manifestJson: unknown,
+  locale: string,
+): ManifestLinkResource[] => {
+  const raw =
+    property(manifestJson, "rendering") ??
+    manifestoObject?.getProperty?.("rendering");
+  return resolveLinkResources(raw, locale);
+};
+
+export type ManifestStartTarget = {
+  canvasId: string;
+  xywh?: { x: number; y: number; w: number; h: number };
+  time?: number;
+};
+
+const parseXYWHString = (
+  value: string,
+): { x: number; y: number; w: number; h: number } | undefined => {
+  const match = value.match(/(?:^|[#&])xywh=(\d+(?:\.\d+)?),(\d+(?:\.\d+)?),(\d+(?:\.\d+)?),(\d+(?:\.\d+)?)/i);
+  if (!match) return undefined;
+  const [, xs, ys, ws, hs] = match;
+  const x = Number(xs);
+  const y = Number(ys);
+  const w = Number(ws);
+  const h = Number(hs);
+  if ([x, y, w, h].every(Number.isFinite) && w > 0 && h > 0) {
+    return { x, y, w, h };
+  }
+  return undefined;
+};
+
+const parseTimeFromFragment = (value: string): number | undefined => {
+  const match = value.match(/(?:^|[#&])t=(\d+(?:\.\d+)?)/i);
+  if (!match) return undefined;
+  const t = Number(match[1]);
+  return Number.isFinite(t) && t >= 0 ? t : undefined;
+};
+
+export const resolveManifestStart = (
+  manifestoObject: ManifestoManifest | undefined,
+  manifestJson: unknown,
+): ManifestStartTarget | null => {
+  const rawStart =
+    property(manifestJson, "start") ??
+    manifestoObject?.getProperty?.("start") ??
+    property(normaliseArray(property(manifestJson, "sequences"))[0], "startCanvas") ??
+    property(manifestJson, "startCanvas") ??
+    manifestoObject?.getProperty?.("startCanvas");
+
+  if (!rawStart) return null;
+
+  let rawId = "";
+  let xywh: { x: number; y: number; w: number; h: number } | undefined;
+  let time: number | undefined;
+
+  if (typeof rawStart === "string") {
+    rawId = rawStart.trim();
+  } else if (typeof rawStart === "object") {
+    const type = String(
+      property(rawStart, "type") ?? property(rawStart, "@type") ?? "",
+    ).toLowerCase();
+
+    if (type === "specificresource" || property(rawStart, "source")) {
+      const source = property(rawStart, "source");
+      rawId =
+        typeof source === "string" ? source.trim() : resolveResourceId(source).trim();
+
+      const selectors = normaliseArray(property(rawStart, "selector"));
+      for (const selector of selectors) {
+        const selectorType = String(
+          property(selector, "type") ?? property(selector, "@type") ?? "",
+        ).toLowerCase();
+        if (selectorType === "pointselector") {
+          const tVal = property(selector, "t");
+          if (typeof tVal === "number" && Number.isFinite(tVal) && tVal >= 0) {
+            time = tVal;
+          }
+        } else if (selectorType === "fragmentselector") {
+          const val = property(selector, "value");
+          if (typeof val === "string") {
+            xywh ??= parseXYWHString(`#${val.replace(/^#/, "")}`);
+            time ??= parseTimeFromFragment(`#${val.replace(/^#/, "")}`);
+          }
+        }
+      }
+    } else {
+      rawId = resolveResourceId(rawStart).trim();
+    }
+  }
+
+  if (!rawId) return null;
+  const [bareId, fragment] = rawId.split("#");
+  if (!bareId) return null;
+  if (fragment) {
+    xywh ??= parseXYWHString(`#${fragment}`);
+    time ??= parseTimeFromFragment(`#${fragment}`);
+  }
+
+  return {
+    canvasId: bareId,
+    ...(xywh ? { xywh } : {}),
+    ...(time !== undefined ? { time } : {}),
+  };
 };
 
 export const resolveManifestGeoLocation = (

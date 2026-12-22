@@ -137,14 +137,20 @@
         "license": "Licencia",
         "empty": "No hay metadatos del manifiesto.",
         "provider": "Recurso proporcionado por",
-        "resourceTitle": "Título"
+        "resourceTitle": "Título",
+        "homepage": "Página de inicio",
+        "seeAlso": "Ver también",
+        "rendering": "Formatos alternativos",
+        "currentPage": "Página actual"
       },
       "layers": {
         "label": "Panel de capas",
         "title": "Capas",
         "close": "Cerrar capas",
         "baseImage": "Imagen base",
-        "layerNumber": "Capa {number}"
+        "layerNumber": "Capa {number}",
+        "solo": "Solo",
+        "showOnly": "Mostrar solo {name}"
       }
     },
     "stage": {

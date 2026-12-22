@@ -111,4 +111,95 @@ describe('getCanvasAnnotations', () => {
     expect(full?.text).toBe('Full canvas note');
     expect(chars?.text).toBe('Chars text body');
   });
+
+  it('resolves layer-targeted annotations with ImageApiSelector (0326-annotating-image-layer)', () => {
+    const layerManifest = manifesto.parseManifest({
+      '@context': 'http://iiif.io/api/presentation/3/context.json',
+      id: 'https://iiif.io/api/cookbook/recipe/0326-annotating-image-layer/manifest.json',
+      type: 'Manifest',
+      items: [
+        {
+          id: 'https://iiif.io/api/cookbook/recipe/0326-annotating-image-layer/canvas/p1',
+          type: 'Canvas',
+          width: 2000,
+          height: 1271,
+          items: [
+            {
+              id: 'https://iiif.io/api/cookbook/recipe/0326-annotating-image-layer/canvas/p1/page/1',
+              type: 'AnnotationPage',
+              items: [
+                {
+                  id: 'https://iiif.io/api/cookbook/recipe/0326-annotating-image-layer/canvas/p1/painting/layer',
+                  type: 'Annotation',
+                  motivation: 'painting',
+                  body: {
+                    id: 'https://example.org/images/layer-xray/full/max/0/default.jpg',
+                    type: 'Image',
+                    format: 'image/jpeg',
+                    service: [
+                      {
+                        id: 'https://example.org/images/layer-xray',
+                        type: 'ImageService3',
+                        profile: 'level2',
+                      },
+                    ],
+                  },
+                  target: 'https://iiif.io/api/cookbook/recipe/0326-annotating-image-layer/canvas/p1',
+                  annotations: [
+                    {
+                      id: 'https://iiif.io/api/cookbook/recipe/0326-annotating-image-layer/annotation/1',
+                      type: 'Annotation',
+                      motivation: 'tagging',
+                      body: {
+                        type: 'TextualBody',
+                        format: 'text/plain',
+                        value: 'Detail visible only on X-ray layer',
+                      },
+                      target: {
+                        type: 'SpecificResource',
+                        source: 'https://example.org/images/layer-xray',
+                        selector: {
+                          type: 'ImageApiSelector',
+                          region: '810,900,260,30',
+                        },
+                      },
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+          annotations: [
+            {
+              id: 'https://iiif.io/api/cookbook/recipe/0326-annotating-image-layer/canvas/p1/annopage',
+              type: 'AnnotationPage',
+              items: [
+                {
+                  id: 'https://iiif.io/api/cookbook/recipe/0326-annotating-image-layer/annotation/2',
+                  type: 'Annotation',
+                  motivation: 'commenting',
+                  body: { type: 'TextualBody', value: 'Targets painting annotation directly' },
+                  target:
+                    'https://iiif.io/api/cookbook/recipe/0326-annotating-image-layer/canvas/p1/painting/layer#xywh=10,20,30,40',
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+
+    const annotations = getCanvasAnnotations(
+      layerManifest,
+      'https://iiif.io/api/cookbook/recipe/0326-annotating-image-layer/canvas/p1',
+    );
+    expect(annotations).toHaveLength(2);
+    const xray = annotations.find((item) => item.id.endsWith('/annotation/1'));
+    const direct = annotations.find((item) => item.id.endsWith('/annotation/2'));
+
+    expect(xray?.text).toBe('Detail visible only on X-ray layer');
+    expect(xray?.rect).toEqual({ x: 810, y: 900, w: 260, h: 30 });
+    expect(direct?.text).toBe('Targets painting annotation directly');
+    expect(direct?.rect).toEqual({ x: 10, y: 20, w: 30, h: 40 });
+  });
 });

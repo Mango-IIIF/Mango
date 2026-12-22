@@ -19,6 +19,7 @@
   const viewer = getViewerContext();
   const collectionEntry = viewer.derived.collectionEntry;
   const uiLocale = viewer.derived.uiLocale;
+  const viewerConfig = viewer.state.config;
   let tree: CollectionTreeElement | undefined = $state();
   let loadedCollectionId = '';
   let error = $state('');
@@ -109,6 +110,17 @@
 
     element.locale = $uiLocale;
     element.messages = collectionMessages();
+    const collectionConfig = $viewerConfig?.collection;
+    element.dateDiscovery = collectionConfig?.dateDiscovery ?? 'adaptive';
+    if (
+      typeof collectionConfig?.dateDiscoveryLimit === 'number' &&
+      Number.isFinite(collectionConfig.dateDiscoveryLimit)
+    ) {
+      element.dateDiscoveryLimit = collectionConfig.dateDiscoveryLimit;
+    }
+    if (collectionConfig?.sortMode) {
+      element.sortMode = collectionConfig.sortMode;
+    }
     if (entry.id === loadedCollectionId) return;
 
     loadedCollectionId = entry.id;

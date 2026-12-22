@@ -79,6 +79,12 @@ export type ViewerConfig = {
     position?: 'below' | 'sidebar';
   };
   showCollection?: boolean;
+  /** Collection navigator options, including `navDate` chronological discovery. */
+  collection?: {
+    dateDiscovery?: 'collection-only' | 'adaptive' | 'on-demand' | 'all';
+    dateDiscoveryLimit?: number;
+    sortMode?: 'volume' | 'date';
+  };
   showMetadata?: boolean;
   showSearch?: boolean;
   showAnnotations?: boolean;

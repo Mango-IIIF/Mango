@@ -1,5 +1,8 @@
 import type { ResolvedAnnotation } from "../../iiif/annotationResolver";
-import { getAnnotationPageAnnotations } from "../../iiif/annotationResolver";
+import {
+  collectCanvasTargetIds,
+  getAnnotationPageAnnotations,
+} from "../../iiif/annotationResolver";
 
 type ExternalAnnotationLoader = {
   load: (
@@ -80,6 +83,39 @@ export const collectAnnotationPageRefs = (resource: unknown): string[] => {
     ];
   }
 
+  // Also inspect nested annotations on painting annotations and painted bodies
+  // (IIIF Cookbook recipe 0326).
+  const paintingAnnotations: unknown[] = [];
+  if (typeof resourceRecord?.getContent === "function") {
+    const content = call(resource, "getContent");
+    if (Array.isArray(content)) paintingAnnotations.push(...content);
+  }
+  for (const page of normaliseArray(resourceRecord?.items)) {
+    paintingAnnotations.push(...normaliseArray(asRecord(page)?.items));
+  }
+  for (const painting of paintingAnnotations) {
+    const pRec = asRecord(painting);
+    if (!pRec) continue;
+    const pAnnos =
+      typeof pRec.getProperty === "function"
+        ? call(painting, "getProperty", "annotations")
+        : pRec.annotations;
+    if (pAnnos) annotationCandidates.push(...normaliseArray(pAnnos));
+    const bodies = [
+      ...(typeof pRec.getBody === "function" ? normaliseArray(call(painting, "getBody")) : []),
+      ...normaliseArray(pRec.body),
+    ];
+    for (const body of bodies) {
+      const bRec = asRecord(body);
+      if (!bRec) continue;
+      const bAnnos =
+        typeof bRec.getProperty === "function"
+          ? call(body, "getProperty", "annotations")
+          : bRec.annotations;
+      if (bAnnos) annotationCandidates.push(...normaliseArray(bAnnos));
+    }
+  }
+
   const seen = new Set<string>();
   // Process candidates to find external URLs
   for (const entry of annotationCandidates) {
@@ -92,13 +128,16 @@ export const collectAnnotationPageRefs = (resource: unknown): string[] => {
       continue;
     }
 
+    const entryRecord = asRecord(entry);
+    const entryType = String(entryRecord?.type ?? entryRecord?.["@type"] ?? "").toLowerCase();
+    if (entryType === "annotation" || entryType === "oa:annotation") continue;
+
     const id = readId(entry);
     if (!id || seen.has(id)) continue;
 
     // Check if this is an external reference (has ID but no inline items)
     // For manifesto objects, we need to check if getItems() returns empty or doesn't exist
     let hasItems = false;
-    const entryRecord = asRecord(entry);
     if (typeof entryRecord?.getItems === "function") {
       const items = call(entry, "getItems");
       hasItems = Array.isArray(items) && items.length > 0;
@@ -190,6 +229,7 @@ export const createExternalAnnotationLoader = (
       return [];
     }
 
+    const allowedTargetIds = collectCanvasTargetIds(canvasJson, canvasId);
     const currentRequestId = ++requestId;
     const results = await Promise.all(
       refs.map(async (url) => {
@@ -207,6 +247,7 @@ export const createExternalAnnotationLoader = (
           canvasId,
           "external",
           manifestId,
+          allowedTargetIds,
         );
         externalAnnotationCache.set(cacheKey, parsed);
         return parsed;

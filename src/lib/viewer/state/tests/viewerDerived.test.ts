@@ -316,4 +316,63 @@ describe("viewerDerived - activeLayoutImages", () => {
       expect.objectContaining({ type: "audio", src: audioUrl, duration: 183 }),
     ]);
   });
+
+  it("applies cover-first paged spreads, non-paged foldouts, viewingDirection, book ToC, and canvas metadata", () => {
+    const manifestJson = {
+      "@context": "http://iiif.io/api/presentation/3/context.json",
+      id: "paged-rtl-book",
+      type: "Manifest",
+      viewingDirection: "right-to-left",
+      behavior: ["paged"],
+      items: [
+        { id: "c0", metadata: [{ label: { en: ["Note"] }, value: { en: ["Front cover"] } }] },
+        { id: "c1" },
+        { id: "c2" },
+        { id: "c3", behavior: ["non-paged"] },
+        { id: "c4" },
+      ],
+      structures: [
+        {
+          id: "https://example.org/range/1",
+          type: "Range",
+          label: { en: ["Chapter 1"] },
+          items: [{ id: "c1", type: "Canvas" }],
+        },
+      ],
+    };
+
+    manifestsStore.set({
+      "paged-rtl-book": {
+        id: "paged-rtl-book",
+        json: manifestJson,
+        manifesto: mockManifesto as any,
+        canvases: mockCanvases as any,
+        isFetching: false,
+        error: "",
+      },
+    });
+
+    const state = createViewerState({ manifestId: "paged-rtl-book" });
+    const derivedStore = createViewerDerived(state);
+    state.layoutMode.set("two-page");
+
+    expect(get(derivedStore.viewingDirection)).toBe("right-to-left");
+    expect(get(derivedStore.bookChaptersAvailable)).toBe(true);
+    expect(get(derivedStore.contentsAvailable)).toBe(true);
+    expect(get(derivedStore.canvasMetadata)?.metadata).toEqual([
+      { label: "Note", value: "Front cover" },
+    ]);
+
+    // Index 0 in a paged manifest renders solo as the front cover
+    state.selectedCanvasIndex.set(0);
+    expect(get(derivedStore.activeLayoutImages).map((img) => img.id)).toEqual(["c0"]);
+
+    // Index 1 & 2 pair together
+    state.selectedCanvasIndex.set(1);
+    expect(get(derivedStore.activeLayoutImages).map((img) => img.id)).toEqual(["c1", "c2"]);
+
+    // Index 3 has behavior: ['non-paged'] (foldout) and renders solo
+    state.selectedCanvasIndex.set(3);
+    expect(get(derivedStore.activeLayoutImages).map((img) => img.id)).toEqual(["c3"]);
+  });
 });
