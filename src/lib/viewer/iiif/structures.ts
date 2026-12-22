@@ -5,6 +5,8 @@ export type StructureNode = {
   label: string;
   canvasId?: string;
   canvasIndex?: number;
+  /** All direct canvas indices referenced by this Range (not inherited from child Ranges). */
+  canvasIndices: number[];
   xywh?: { x: number; y: number; w: number; h: number };
   children: StructureNode[];
 };
@@ -212,7 +214,16 @@ export const resolveManifestStructures = (
     nextVisited.add(id);
 
     const children: StructureNode[] = [];
-    let firstTarget: CanvasTarget | null = null;
+    const directTargets: CanvasTarget[] = [];
+    const canvasIndices: number[] = [];
+
+    const recordTarget = (target: CanvasTarget | null) => {
+      if (!target) return;
+      directTargets.push(target);
+      if (!canvasIndices.includes(target.canvasIndex)) {
+        canvasIndices.push(target.canvasIndex);
+      }
+    };
 
     // Presentation 3 `items` can interleave nested Ranges, Canvases, and SpecificResources
     for (const item of asArray(rec.items)) {
@@ -220,39 +231,20 @@ export const resolveManifestStructures = (
         const child = buildNode(item, nextVisited, depth + 1);
         if (child) children.push(child);
       } else {
-        const target = resolveCanvasTarget(item, canvasIndexById);
-        if (target && !firstTarget) firstTarget = target;
+        recordTarget(resolveCanvasTarget(item, canvasIndexById));
       }
     }
 
     // Presentation 2 `canvases` and `ranges`
     for (const canvasRef of asArray(rec.canvases)) {
-      const target = resolveCanvasTarget(canvasRef, canvasIndexById);
-      if (target && !firstTarget) firstTarget = target;
+      recordTarget(resolveCanvasTarget(canvasRef, canvasIndexById));
     }
     for (const rangeRef of asArray(rec.ranges)) {
       const child = buildNode(rangeRef, nextVisited, depth + 1);
       if (child) children.push(child);
     }
 
-    // Inherit first descendant's target if this node is a pure section container
-    if (!firstTarget) {
-      const firstNavigableChild = children.find(
-        (child) => child.canvasIndex !== undefined,
-      );
-      if (
-        firstNavigableChild &&
-        firstNavigableChild.canvasIndex !== undefined &&
-        firstNavigableChild.canvasId
-      ) {
-        firstTarget = {
-          canvasId: firstNavigableChild.canvasId,
-          canvasIndex: firstNavigableChild.canvasIndex,
-          ...(firstNavigableChild.xywh ? { xywh: firstNavigableChild.xywh } : {}),
-        };
-      }
-    }
-
+    const firstTarget = directTargets[0];
     if (!firstTarget && children.length === 0) return null;
 
     const label =
@@ -263,6 +255,7 @@ export const resolveManifestStructures = (
     return {
       id,
       label,
+      canvasIndices,
       ...(firstTarget
         ? {
             canvasId: firstTarget.canvasId,
@@ -314,7 +307,7 @@ export const structureNodeContainsCanvas = (
   node: StructureNode,
   canvasIndex: number,
 ): boolean => {
-  if (node.canvasIndex === canvasIndex) return true;
+  if (node.canvasIndices.includes(canvasIndex)) return true;
   return node.children.some((child) =>
     structureNodeContainsCanvas(child, canvasIndex),
   );

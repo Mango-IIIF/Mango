@@ -1,7 +1,7 @@
 <script lang="ts">
   import { ChevronDown, ChevronRight } from '@lucide/svelte';
   import { t } from '../../core/i18n';
-  import type { StructureNode } from '../iiif/structures';
+  import { structureNodeContainsCanvas, type StructureNode } from '../iiif/structures';
   import StructureTree from './StructureTree.svelte';
 
   interface Props {
@@ -15,6 +15,16 @@
 
   let collapsedIds = $state<Record<string, boolean>>({});
 
+  const singleRootWrapper = $derived(
+    depth === 0 &&
+      nodes.length === 1 &&
+      nodes[0].canvasIndex === undefined &&
+      nodes[0].children.length > 0
+      ? nodes[0]
+      : null,
+  );
+  const displayNodes = $derived(singleRootWrapper ? singleRootWrapper.children : nodes);
+
   const isCollapsed = (id: string): boolean => Boolean(collapsedIds[id]);
 
   const toggleCollapse = (id: string) => {
@@ -22,12 +32,19 @@
   };
 </script>
 
+{#if singleRootWrapper?.label}
+  <div class="toc-tree__heading">{singleRootWrapper.label}</div>
+{/if}
+
 <ul class="toc-tree" class:toc-tree--nested={depth > 0} role={depth === 0 ? 'tree' : 'group'}>
-  {#each nodes as node (node.id)}
+  {#each displayNodes as node (node.id)}
     {@const hasChildren = node.children.length > 0}
     {@const collapsed = hasChildren && isCollapsed(node.id)}
-    {@const isActive =
-      node.canvasIndex !== undefined && node.canvasIndex === selectedCanvasIndex}
+    {@const isDirectTarget = node.canvasIndex !== undefined}
+    {@const isGroupOnly = !isDirectTarget && hasChildren}
+    {@const isActive = node.canvasIndices.includes(selectedCanvasIndex)}
+    {@const isCollapsedActiveAncestor =
+      !isActive && collapsed && structureNodeContainsCanvas(node, selectedCanvasIndex)}
     <li class="toc-tree__item" role="treeitem" aria-expanded={hasChildren ? !collapsed : undefined} aria-selected={isActive}>
       <div class="toc-tree__row">
         {#if hasChildren}
@@ -52,14 +69,16 @@
         <button
           type="button"
           class="toc-tree__button"
+          class:toc-tree__button--group={isGroupOnly}
           class:toc-tree__button--active={isActive}
-          disabled={node.canvasIndex === undefined}
-          onclick={() => onselect(node)}
+          class:toc-tree__button--ancestor-active={isCollapsedActiveAncestor}
+          disabled={!isDirectTarget && !hasChildren}
+          onclick={() => (isDirectTarget ? onselect(node) : toggleCollapse(node.id))}
         >
           <span class="toc-tree__label">
             {node.label || $t('viewer.panels.contents.fallback')}
           </span>
-          {#if node.canvasIndex !== undefined}
+          {#if isDirectTarget && node.canvasIndex !== undefined}
             <span class="toc-tree__page" aria-hidden="true">{node.canvasIndex + 1}</span>
           {/if}
         </button>
@@ -78,6 +97,16 @@
 </ul>
 
 <style>
+  .toc-tree__heading {
+    margin: 0 0 8px;
+    padding: 0 4px 6px;
+    border-bottom: 1px solid var(--viewer-panel-border, rgba(255, 255, 255, 0.1));
+    color: var(--viewer-muted);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
   .toc-tree {
     list-style: none;
     margin: 0;
@@ -156,6 +185,15 @@
 
   .toc-tree__button:hover:not(:disabled) {
     background: color-mix(in srgb, var(--viewer-text) 6%, transparent);
+  }
+
+  .toc-tree__button--group {
+    font-weight: 600;
+    color: var(--viewer-muted);
+  }
+
+  .toc-tree__button--ancestor-active {
+    color: var(--viewer-accent-2, #2ac7ff);
   }
 
   .toc-tree__button--active {

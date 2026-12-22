@@ -74,26 +74,32 @@ describe('IIIF structures / book table of contents (0024, 0031)', () => {
       id: 'https://example.org/book/range/front',
       label: 'Pages liminaires',
       canvasIndex: 0,
+      canvasIndices: [0, 1],
       canvasId: 'https://example.org/book/canvas/p1',
     });
 
+    // Container-only Range does not inherit child canvasIndex (avoids duplicate parent/child highlight)
     expect(nodes[1]).toMatchObject({
       id: 'https://example.org/book/range/part1',
       label: 'Partie I',
-      canvasIndex: 2,
+      canvasIndices: [],
     });
+    expect(nodes[1].canvasIndex).toBeUndefined();
     expect(nodes[1].children).toHaveLength(2);
     expect(nodes[1].children[0]).toMatchObject({
       label: 'Chapitre 1',
       canvasIndex: 2,
+      canvasIndices: [2],
       xywh: { x: 50, y: 100, w: 400, h: 250 },
     });
     expect(nodes[1].children[1]).toMatchObject({
       label: 'Chapitre 2',
       canvasIndex: 3,
+      canvasIndices: [3],
       xywh: { x: 10, y: 20, w: 300, h: 400 },
     });
 
+    expect(structureNodeContainsCanvas(nodes[0], 1)).toBe(true);
     expect(structureNodeContainsCanvas(nodes[1], 3)).toBe(true);
     expect(structureNodeContainsCanvas(nodes[0], 3)).toBe(false);
   });
