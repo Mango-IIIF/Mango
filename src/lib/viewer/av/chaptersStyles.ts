@@ -1,6 +1,10 @@
-import type { MangoAVChaptersElement } from '@mango-iiif/av';
+import type {
+  MangoAVChaptersElement,
+  MangoAVTranscriptElement,
+} from '@mango-iiif/av';
 
 const CHAPTERS_STYLE_ID = 'mango-viewer-chapters-styles';
+const TRANSCRIPT_STYLE_ID = 'mango-viewer-transcript-styles';
 
 const COMPACT_CHAPTERS_CSS = `
   .panel {
@@ -52,13 +56,67 @@ const COMPACT_CHAPTERS_CSS = `
   }
 `;
 
-const injectChaptersStyles = (element: MangoAVChaptersElement): void => {
-  const root = element.shadowRoot;
-  if (!root || root.getElementById(CHAPTERS_STYLE_ID)) return;
+const COMPACT_TRANSCRIPT_CSS = `
+  .panel {
+    gap: 8px;
+    padding: 0;
+  }
+  .list {
+    gap: 4px;
+    max-height: none;
+    overflow: visible;
+    padding: 0;
+  }
+  .row {
+    align-items: baseline;
+    gap: 8px;
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: 4px 0;
+  }
+  .row > time {
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    min-width: 3.1em;
+  }
+  .row > time:empty {
+    display: none;
+  }
+  .row:has(> time:empty) {
+    gap: 0;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 4px 0;
+  }
+  .row .text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+`;
+
+const injectStyle = (
+  root: ShadowRoot | null,
+  styleId: string,
+  css: string,
+): void => {
+  if (!root || root.getElementById(styleId)) return;
   const style = document.createElement('style');
-  style.id = CHAPTERS_STYLE_ID;
-  style.textContent = COMPACT_CHAPTERS_CSS;
+  style.id = styleId;
+  style.textContent = css;
   root.append(style);
+};
+
+const attachShadowStyles = (
+  element: { shadowRoot: ShadowRoot | null },
+  styleId: string,
+  css: string,
+): (() => void) => {
+  injectStyle(element.shadowRoot, styleId, css);
+  const root = element.shadowRoot;
+  if (!root || typeof MutationObserver === 'undefined') {
+    return () => undefined;
+  }
+  const observer = new MutationObserver(() => injectStyle(root, styleId, css));
+  observer.observe(root, { childList: true });
+  return () => observer.disconnect();
 };
 
 /**
@@ -67,13 +125,15 @@ const injectChaptersStyles = (element: MangoAVChaptersElement): void => {
  */
 export const attachCompactChaptersStyles = (
   element: MangoAVChaptersElement,
-): (() => void) => {
-  injectChaptersStyles(element);
-  const root = element.shadowRoot;
-  if (!root || typeof MutationObserver === 'undefined') {
-    return () => undefined;
-  }
-  const observer = new MutationObserver(() => injectChaptersStyles(element));
-  observer.observe(root, { childList: true });
-  return () => observer.disconnect();
-};
+): (() => void) =>
+  attachShadowStyles(element, CHAPTERS_STYLE_ID, COMPACT_CHAPTERS_CSS);
+
+/**
+ * Removes redundant horizontal padding and collapses empty `<time>` columns
+ * inside `<mango-av-transcript>` (for example plain-text transcripts such as
+ * IIIF Cookbook recipe 0017 that have no cue timestamps).
+ */
+export const attachCompactTranscriptStyles = (
+  element: MangoAVTranscriptElement,
+): (() => void) =>
+  attachShadowStyles(element, TRANSCRIPT_STYLE_ID, COMPACT_TRANSCRIPT_CSS);

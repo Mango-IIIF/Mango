@@ -8,7 +8,10 @@
   import { readable } from 'svelte/store';
   import { getViewerContext } from '../context';
   import { t } from '../../core/i18n';
-  import { attachCompactChaptersStyles } from '../av/chaptersStyles';
+  import {
+    attachCompactChaptersStyles,
+    attachCompactTranscriptStyles,
+  } from '../av/chaptersStyles';
   import type { StructureNode } from '../iiif/structures';
   import PanelCloseButton from './PanelCloseButton.svelte';
   import StructureTree from './StructureTree.svelte';
@@ -74,7 +77,10 @@
   });
 
   $effect(() => {
-    if (transcriptElement) transcriptElement.controller = avController;
+    if (transcriptElement) {
+      transcriptElement.controller = avController;
+      return attachCompactTranscriptStyles(transcriptElement);
+    }
   });
 
   const handleStructureSelect = (node: StructureNode) => {

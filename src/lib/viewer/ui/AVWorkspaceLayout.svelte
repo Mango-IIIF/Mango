@@ -22,7 +22,10 @@
   import { readable } from 'svelte/store';
   import { t } from '../../core/i18n';
   import type { ViewerAVLayout } from '../../core/types/config';
-  import { attachCompactChaptersStyles } from '../av/chaptersStyles';
+  import {
+    attachCompactChaptersStyles,
+    attachCompactTranscriptStyles,
+  } from '../av/chaptersStyles';
   import { getViewerContext } from '../context';
   import AnnotationsPanel from './AnnotationsPanel.svelte';
   import CollectionPanel from './CollectionPanel.svelte';
@@ -226,7 +229,10 @@
   });
 
   $effect(() => {
-    if (transcriptElement) transcriptElement.controller = avController;
+    if (transcriptElement) {
+      transcriptElement.controller = avController;
+      return attachCompactTranscriptStyles(transcriptElement);
+    }
   });
 
   const tabLabel = (id: AVPanelId): string => {
